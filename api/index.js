@@ -11943,6 +11943,194 @@ async function pushHandler(req, res) {
   return res.status(404).json({ error: "Unknown push action." });
 }
 
+// server/handlers/exam-questions.ts
+import { GoogleGenAI as GoogleGenAI12, ThinkingLevel as ThinkingLevel12 } from "@google/genai";
+
+// src/utils/latexSanitizer.ts
+function repairCorruptedLatex9(raw) {
+  if (!raw || typeof raw !== "string") return "";
+  let s = raw;
+  s = s.replace(/\u0008(?=[a-zA-Z])/g, "\\b");
+  s = s.replace(/\u0008/g, "");
+  s = s.replace(/\u000c(?=[a-zA-Z])/g, "\\f");
+  s = s.replace(/\u000c/g, "");
+  s = s.replace(
+    /\u0009(?=ext(?:bf|it|rm|tt|sf)?\b|imes\b|heta\b|an(?:h)?\b|au\b|o\b|op\b|riangle\b|herefore\b|ilde\b)/g,
+    "\\t"
+  );
+  s = s.replace(
+    /\u000d(?=ight(?:arrow|leftharpoons|harpoons)?\b|ho\b|angle\b|ceil\b|floor\b|vert\b|Vert\b)/g,
+    "\\r"
+  );
+  s = s.replace(/\n(?=eq\b|abla\b|u\b|eg\b)/g, "\\n");
+  s = s.replace(/(^|[\s$=,(:;\[])boxed\s*\{/g, "$1\\boxed{");
+  s = s.replace(/\\text\{\s*\\text\{([^{}]*)\}\s*\}/g, "\\text{$1}");
+  s = s.replace(/\\(?:tex|te|t)\s*$/i, "").trim();
+  return s;
+}
+function deepRepairLatexInObject9(value) {
+  if (typeof value === "string") {
+    return repairCorruptedLatex9(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => deepRepairLatexInObject9(item));
+  }
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = deepRepairLatexInObject9(v);
+    }
+    return out;
+  }
+  return value;
+}
+function preEscapeJsonLatex9(rawJson) {
+  return rawJson.replace(/\\([\s\S])/g, (full, nextChar, offset, src) => {
+    if (nextChar === "\\" || nextChar === '"' || nextChar === "/") {
+      return full;
+    }
+    if (nextChar === "u") {
+      const ahead = src.slice(offset + 2, offset + 6);
+      if (/^[0-9a-fA-F]{4}$/.test(ahead)) {
+        return full;
+      }
+      return "\\\\u";
+    }
+    const tail = src.slice(offset + 2, offset + 24);
+    if (nextChar === "b") {
+      if (/^(?:oxed|eta|inom|ar|egin|ig|ullet|ot|ackslash|oldsymbol)\b/.test(tail)) {
+        return "\\\\b";
+      }
+      return full;
+    }
+    if (nextChar === "f") {
+      if (/^(?:rac|orall|lat|rown)\b/.test(tail)) {
+        return "\\\\f";
+      }
+      return full;
+    }
+    if (nextChar === "t") {
+      if (/^(?:ext(?:bf|it|rm|tt|sf)?|imes|heta|anh?|au|op?|riangle|herefore|ilde)\b/.test(tail)) {
+        return "\\\\t";
+      }
+      return full;
+    }
+    if (nextChar === "r") {
+      if (/^(?:ight(?:arrow|leftharpoons|harpoons)?|ho|angle|ceil|floor|vert|Vert)\b/.test(tail)) {
+        return "\\\\r";
+      }
+      return full;
+    }
+    if (nextChar === "n") {
+      if (/^(?:eq|abla|u|eg|ot)\b/.test(tail)) {
+        return "\\\\n";
+      }
+      return full;
+    }
+    return "\\\\" + nextChar;
+  });
+}
+function repairAndParseJson9(rawText) {
+  let txt = (rawText || "{}").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  const match = txt.match(/\{[\s\S]*\}/);
+  if (match) {
+    txt = match[0];
+  }
+  const preEscaped = preEscapeJsonLatex9(txt).replace(/,\s*([}\]])/g, "$1");
+  try {
+    return deepRepairLatexInObject9(JSON.parse(preEscaped));
+  } catch {
+    try {
+      return deepRepairLatexInObject9(JSON.parse(txt));
+    } catch {
+      const repaired = txt.replace(/,\s*([}\]])/g, "$1").replace(/\\(?!["\\/bfnrtu])/g, "\\\\");
+      return deepRepairLatexInObject9(JSON.parse(repaired));
+    }
+  }
+}
+
+// server/handlers/exam-questions.ts
+function sendJson9(res, statusCode, payload) {
+  res.statusCode = statusCode;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.end(JSON.stringify(payload));
+}
+function validKey(value) {
+  const key = typeof value === "string" ? value.trim() : "";
+  return key && key !== "MY_GEMINI_API_KEY" && key !== "YOUR_GEMINI_API_KEY" && key.length >= 16 ? key : "";
+}
+function resolveApiKey10(req, body) {
+  const headerKey = req.headers?.["x-gemini-key"] || "";
+  const candidates = [
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_GENAI_API_KEY,
+    process.env.GOOGLE_API_KEY,
+    process.env.GEMINI_KEY,
+    process.env.GENAI_API_KEY,
+    process.env.VITE_GEMINI_API_KEY,
+    process.env.API_KEY
+  ];
+  return candidates.map(validKey).find(Boolean) || validKey(headerKey) || validKey(body?.apiKey) || "";
+}
+async function handler12(req, res) {
+  if (req.method !== "POST") return sendJson9(res, 405, { error: "Method Not Allowed" });
+  const body = typeof req.body === "object" && req.body ? req.body : {};
+  const apiKey = resolveApiKey10(req, body);
+  if (!apiKey) {
+    return sendJson9(res, 503, {
+      error: "Server AI configuration missing (GEMINI_API_KEY). Add it to Vercel Environment Variables and redeploy."
+    });
+  }
+  const subject = String(body.subject || "General STEM").trim().slice(0, 120);
+  const topic = String(body.topic || "General").trim().slice(0, 180);
+  const level = String(body.level || "Secondary").trim().slice(0, 100);
+  const difficulty = String(body.difficulty || "Medium").trim();
+  const count = Math.max(1, Math.min(20, Number(body.count) || 5));
+  const instructions = String(body.instructions || "").trim().slice(0, 2e3);
+  const prompt = `Generate ${count} accurate ${difficulty.toLowerCase()} multiple-choice examination questions.
+Subject: ${subject}
+Topic/chapter: ${topic}
+Academic level/class: ${level}
+${instructions ? `Additional instructions: ${instructions}` : ""}
+
+Return ONLY valid JSON using this exact shape:
+{"questions":[{"prompt":"Question text","options":["A","B","C","D"],"correctIndex":0,"marks":1,"explanation":"Brief explanation"}]}
+Rules:
+- Exactly 4 distinct options per question.
+- correctIndex must be 0, 1, 2, or 3.
+- prompts and options must be clear and factually accurate.
+- marks must be a positive number.
+- Do not include markdown or a code fence.`;
+  try {
+    const ai = new GoogleGenAI12({ apiKey, httpOptions: { headers: { "User-Agent": "aistudio-build" } } });
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash-lite",
+      contents: [{ text: prompt }],
+      config: {
+        responseMimeType: "application/json",
+        thinkingConfig: { thinkingLevel: ThinkingLevel12.MINIMAL }
+      }
+    });
+    const parsed = repairAndParseJson9(response.text);
+    const questions = Array.isArray(parsed?.questions) ? parsed.questions : [];
+    const normalized = questions.slice(0, count).map((question) => {
+      const options = Array.isArray(question?.options) ? question.options.map((option) => String(option).trim()).slice(0, 4) : [];
+      const correctIndex = Number(question?.correctIndex);
+      return {
+        prompt: String(question?.prompt || "").trim().slice(0, 5e3),
+        options,
+        correctIndex: Number.isInteger(correctIndex) && correctIndex >= 0 && correctIndex <= 3 ? correctIndex : 0,
+        marks: Math.max(1, Number(question?.marks) || 1),
+        explanation: String(question?.explanation || "").trim().slice(0, 3e3)
+      };
+    }).filter((question) => question.prompt && question.options.length === 4 && question.options.every(Boolean));
+    if (!normalized.length) throw new Error("AI returned no valid questions.");
+    return sendJson9(res, 200, { questions: normalized });
+  } catch (error) {
+    return sendJson9(res, 502, { error: error?.message || "AI question generation failed." });
+  }
+}
+
 // server/apiRouter.ts
 function getRoutePath(req) {
   const qp = req?.query?.__path;
@@ -11989,7 +12177,7 @@ function ensureBodyObject(req) {
   }
   return typeof req.body === "object" ? req.body : {};
 }
-function sendJson9(res, statusCode, payload) {
+function sendJson10(res, statusCode, payload) {
   if (typeof res.status === "function" && typeof res.json === "function") {
     return res.status(statusCode).json(payload);
   }
@@ -11997,7 +12185,7 @@ function sendJson9(res, statusCode, payload) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   return res.end(JSON.stringify(payload));
 }
-async function handler12(req, res) {
+async function handler13(req, res) {
   const origin = typeof req?.headers?.origin === "string" ? req.headers.origin : "";
   if (origin) {
     res.setHeader("Access-Control-Allow-Origin", origin);
@@ -12037,7 +12225,7 @@ async function handler12(req, res) {
             (v) => v && v !== "MY_GEMINI_API_KEY" && v !== "YOUR_GEMINI_API_KEY" && v.length >= 16
           )
         );
-        return sendJson9(res, 200, {
+        return sendJson10(res, 200, {
           ok: true,
           hasApiKey,
           models: ["gemini-3.5-flash-lite", "gemini-helium", "gemini-4-hydrogen"]
@@ -12049,7 +12237,7 @@ async function handler12(req, res) {
           g.VITE_GOOGLE_MAPS_API_KEY || g.GOOGLE_MAPS_API_KEY || ""
         ).trim();
         res.setHeader("Cache-Control", "no-store");
-        return sendJson9(res, 200, { googleMapsApiKey });
+        return sendJson10(res, 200, { googleMapsApiKey });
       }
       case "solve":
       case "ai/solve":
@@ -12057,6 +12245,9 @@ async function handler12(req, res) {
       case "chat":
       case "ai/chat":
         return await handler2(req, res);
+      case "exam-questions":
+      case "ai/exam-questions":
+        return await handler12(req, res);
       case "learn":
       case "ai/learn":
         return await handler3(req, res);
@@ -12112,18 +12303,18 @@ async function handler12(req, res) {
           setQueryPatch(req, { action: route.slice("push/".length) });
           return await pushHandler(req, res);
         }
-        return sendJson9(res, 404, { error: "API endpoint not found." });
+        return sendJson10(res, 404, { error: "API endpoint not found." });
       }
     }
   } catch (err) {
     console.error("[SciVerse API Router Error]:", err);
     if (!res.headersSent) {
-      return sendJson9(res, 500, {
+      return sendJson10(res, 500, {
         error: err?.message || "Unexpected server error. Please try again."
       });
     }
   }
 }
 export {
-  handler12 as default
+  handler13 as default
 };

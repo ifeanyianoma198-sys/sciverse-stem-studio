@@ -11,6 +11,7 @@ import voiceMathHandler from './handlers/voice-math';
 import animalsHandler from './handlers/animals';
 import authHandler from './handlers/auth';
 import pushHandler from './handlers/push';
+import examQuestionsHandler from './handlers/exam-questions';
 
 function getRoutePath(req: any): string {
   const qp = req?.query?.__path;
@@ -138,6 +139,10 @@ export default async function handler(req: any, res: any) {
       case 'chat':
       case 'ai/chat':
         return await chatHandler(req, res);
+
+      case 'exam-questions':
+      case 'ai/exam-questions':
+        return await examQuestionsHandler(req, res);
 
       case 'learn':
       case 'ai/learn':

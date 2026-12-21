@@ -17,6 +17,7 @@ import transcribeHandler from './server/handlers/transcribe';
 import animalsHandler from './server/handlers/animals';
 import authHandler, { userDataHandler, studyRoomsHandler } from './server/handlers/auth';
 import pushHandler from './server/handlers/push';
+import examQuestionsHandler from './server/handlers/exam-questions';
 import { repairAndParseJson } from './src/utils/latexSanitizer';
 import { fetchVerifiedExplanationMedia, detectChatIntent, buildDynamicSystemPrompt, shouldFetchChatVisuals } from './server/handlers/chat';
 
@@ -2256,6 +2257,8 @@ app.post('/api/solve', handleSolveRequest);
 app.post('/api/ai/solve', handleSolveRequest);
 app.post('/api/chat', handleChatRequest);
 app.post('/api/ai/chat', handleChatRequest);
+app.post('/api/exam-questions', (req, res) => examQuestionsHandler(req, res));
+app.post('/api/ai/exam-questions', (req, res) => examQuestionsHandler(req, res));
 
 // 4. LEARN ANY TOPIC ENGINE & INTERACTIVE ACADEMIC TUTOR (Unified with Vercel /api/learn handlers)
 app.post('/api/learn', (req, res) => learnHandler(req, res));

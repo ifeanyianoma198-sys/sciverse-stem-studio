@@ -11,6 +11,7 @@ import {
 } from 'firebase/firestore';
 import { CheckCircle2, ClipboardCheck, Clock3, Plus, Send, Trash2 } from 'lucide-react';
 import { db } from '../lib/firebase';
+import { buildApiUrl } from '../lib/apiClient';
 
 interface DraftQuestion {
   prompt: string;
@@ -41,6 +42,14 @@ export const StudyRoomExams: React.FC<StudyRoomExamsProps> = ({
   const [draftOptions, setDraftOptions] = useState(['', '', '', '']);
   const [draftCorrectIndex, setDraftCorrectIndex] = useState(0);
   const [draftMarks, setDraftMarks] = useState(1);
+  const [aiSubject, setAiSubject] = useState('Mathematics');
+  const [aiTopic, setAiTopic] = useState('');
+  const [aiLevel, setAiLevel] = useState('Secondary');
+  const [aiDifficulty, setAiDifficulty] = useState('Medium');
+  const [aiCount, setAiCount] = useState(5);
+  const [aiInstructions, setAiInstructions] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState('');
   const [activeExamId, setActiveExamId] = useState('');
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [deadlineMs, setDeadlineMs] = useState(0);
@@ -130,6 +139,43 @@ export const StudyRoomExams: React.FC<StudyRoomExamsProps> = ({
     setDraftOptions(['', '', '', '']);
     setDraftCorrectIndex(0);
     setDraftMarks(1);
+  };
+
+  const generateWithAi = async () => {
+    if (!aiTopic.trim()) {
+      setAiError('Enter a topic or chapter.');
+      return;
+    }
+    setAiBusy(true);
+    setAiError('');
+    try {
+      const response = await fetch(buildApiUrl('/api/exam-questions'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subject: aiSubject,
+          topic: aiTopic,
+          level: aiLevel,
+          difficulty: aiDifficulty,
+          count: aiCount,
+          instructions: aiInstructions,
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error || 'AI question generation failed.');
+      const generated = (payload?.questions || []).filter(
+        (question: any) =>
+          String(question?.prompt || '').trim() &&
+          Array.isArray(question?.options) &&
+          question.options.length === 4
+      );
+      if (!generated.length) throw new Error('AI did not return valid questions.');
+      setDraftQuestions((current) => [...current, ...generated]);
+    } catch (error: any) {
+      setAiError(error?.message || 'AI question generation failed.');
+    } finally {
+      setAiBusy(false);
+    }
   };
 
   const publishExam = async () => {
@@ -275,6 +321,64 @@ export const StudyRoomExams: React.FC<StudyRoomExamsProps> = ({
                   placeholder="Pass mark %"
                   className="rounded-lg border border-slate-200 dark:border-[#27272A] bg-slate-50 dark:bg-[#141418] px-3 py-2 text-sm"
                 />
+              </div>
+
+              <div className="rounded-xl border border-slate-200 dark:border-[#27272A] p-3 space-y-2">
+                <p className="text-xs font-bold text-slate-800 dark:text-zinc-100">Generate questions with AI</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input
+                    value={aiSubject}
+                    onChange={(event) => setAiSubject(event.target.value)}
+                    placeholder="Subject"
+                    className="rounded-lg border border-slate-200 dark:border-[#27272A] px-3 py-2 text-sm"
+                  />
+                  <input
+                    value={aiTopic}
+                    onChange={(event) => setAiTopic(event.target.value)}
+                    placeholder="Topic or chapter"
+                    className="rounded-lg border border-slate-200 dark:border-[#27272A] px-3 py-2 text-sm"
+                  />
+                  <input
+                    value={aiLevel}
+                    onChange={(event) => setAiLevel(event.target.value)}
+                    placeholder="Class or academic level"
+                    className="rounded-lg border border-slate-200 dark:border-[#27272A] px-3 py-2 text-sm"
+                  />
+                  <select
+                    value={aiDifficulty}
+                    onChange={(event) => setAiDifficulty(event.target.value)}
+                    className="rounded-lg border border-slate-200 dark:border-[#27272A] px-3 py-2 text-sm"
+                  >
+                    <option>Easy</option>
+                    <option>Medium</option>
+                    <option>Hard</option>
+                    <option>Mixed</option>
+                  </select>
+                  <input
+                    type="number"
+                    value={aiCount}
+                    onChange={(event) => setAiCount(Number(event.target.value))}
+                    min={1}
+                    max={20}
+                    placeholder="Number of questions"
+                    className="rounded-lg border border-slate-200 dark:border-[#27272A] px-3 py-2 text-sm"
+                  />
+                  <input
+                    value={aiInstructions}
+                    onChange={(event) => setAiInstructions(event.target.value)}
+                    placeholder="Additional instructions"
+                    className="rounded-lg border border-slate-200 dark:border-[#27272A] px-3 py-2 text-sm"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void generateWithAi()}
+                  disabled={aiBusy}
+                  className="rounded-lg bg-[#22C55E] px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
+                >
+                  {aiBusy ? 'Generating...' : 'Generate with AI'}
+                </button>
+                {aiError && <p className="text-xs font-semibold text-rose-500">{aiError}</p>}
               </div>
 
               <div className="rounded-xl border border-slate-200 dark:border-[#27272A] p-3 space-y-2">
