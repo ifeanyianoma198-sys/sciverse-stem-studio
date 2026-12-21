@@ -1726,6 +1726,8 @@ export const CollaborativeStudyRoomView: React.FC = () => {
           userId={user.uid}
           canModerate={isMod}
           roomClosed={activeRoom.status === 'closed'}
+          onHostVideo={() => void voice.toggleCamera()}
+          onHostScreenShare={() => void voice.toggleScreenShare()}
         />
 
         {/* Mobile/Tablet Stage Switcher (gives Chat its own roomy WhatsApp-style view) */}

@@ -582,6 +582,14 @@ service cloud.firestore {
         allow delete: if isRoomMember(roomId) && (isRoomMod(roomId) || existing().createdBy == request.auth.uid);
       }
 
+      match /workspaceQuestions/{questionId} {
+        allow read: if isRoomMember(roomId);
+        allow create: if isRoomMember(roomId) && isRoomMod(roomId) && isNotMuted(roomId)
+          && incoming().createdBy == request.auth.uid;
+        allow update: if isRoomMember(roomId) && isRoomMod(roomId) && isNotMuted(roomId);
+        allow delete: if isRoomMember(roomId) && isRoomMod(roomId);
+      }
+
       // ---- Shared Messages, Questions, Photos, Videos & Reactions ----
       match /messages/{msgId} {
         allow list: if isRoomMember(roomId);

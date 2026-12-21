@@ -10,16 +10,19 @@ import {
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore';
-import { CheckSquare, ClipboardList, Link2, NotebookPen, Plus, Trash2 } from 'lucide-react';
-import { db } from '../lib/firebase';
+import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { CheckSquare, ClipboardList, Link2, Monitor, NotebookPen, Plus, Trash2, Video } from 'lucide-react';
+import { db, storage } from '../lib/firebase';
 
-type WorkspaceTab = 'notes' | 'resources' | 'polls' | 'tasks';
+type WorkspaceTab = 'notes' | 'resources' | 'questions' | 'polls' | 'tasks';
 
 interface StudyRoomWorkspaceProps {
   roomId: string;
   userId: string;
   canModerate: boolean;
   roomClosed: boolean;
+  onHostVideo: () => void;
+  onHostScreenShare: () => void;
 }
 
 const tabClass = (active: boolean) =>
@@ -34,12 +37,18 @@ export const StudyRoomWorkspace: React.FC<StudyRoomWorkspaceProps> = ({
   userId,
   canModerate,
   roomClosed,
+  onHostVideo,
+  onHostScreenShare,
 }) => {
   const [tab, setTab] = useState<WorkspaceTab>('notes');
   const [note, setNote] = useState('');
   const [resources, setResources] = useState<any[]>([]);
   const [polls, setPolls] = useState<any[]>([]);
   const [tasks, setTasks] = useState<any[]>([]);
+  const [questions, setQuestions] = useState<any[]>([]);
+  const [questionText, setQuestionText] = useState('');
+  const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [questionError, setQuestionError] = useState('');
   const [resourceTitle, setResourceTitle] = useState('');
   const [resourceUrl, setResourceUrl] = useState('');
   const [pollQuestion, setPollQuestion] = useState('');
@@ -62,11 +71,16 @@ export const StudyRoomWorkspace: React.FC<StudyRoomWorkspaceProps> = ({
       query(collection(db, 'study_rooms', roomId, 'workspaceTasks'), orderBy('createdAtMs', 'desc')),
       (snap) => setTasks(snap.docs.map((item) => ({ id: item.id, ...item.data() })))
     );
+    const unsubQuestions = onSnapshot(
+      query(collection(db, 'study_rooms', roomId, 'workspaceQuestions'), orderBy('createdAtMs', 'desc')),
+      (snap) => setQuestions(snap.docs.map((item) => ({ id: item.id, ...item.data() })))
+    );
     return () => {
       unsubNote();
       unsubResources();
       unsubPolls();
       unsubTasks();
+      unsubQuestions();
     };
   }, [roomId]);
 
@@ -139,6 +153,48 @@ export const StudyRoomWorkspace: React.FC<StudyRoomWorkspaceProps> = ({
     });
   };
 
+  const publishQuestionText = async () => {
+    if (!questionText.trim()) return;
+    await setDoc(doc(collection(db, 'study_rooms', roomId, 'workspaceQuestions')), {
+      kind: 'text',
+      title: questionText.trim().slice(0, 80),
+      text: questionText.trim().slice(0, 10000),
+      createdBy: userId,
+      createdAtMs: Date.now(),
+      createdAt: serverTimestamp(),
+    });
+    setQuestionText('');
+  };
+
+  const uploadQuestionPdf = async (file?: File) => {
+    if (!file) return;
+    setQuestionError('');
+    if (file.type !== 'application/pdf' || file.size > 15 * 1024 * 1024) {
+      setQuestionError('Choose a PDF smaller than 15 MB.');
+      return;
+    }
+    setUploadingPdf(true);
+    try {
+      const questionId = doc(collection(db, 'study_rooms', roomId, 'workspaceQuestions')).id;
+      const fileRef = ref(storage, `study-rooms/${roomId}/questions/${questionId}-${file.name}`);
+      await uploadBytes(fileRef, file, { contentType: 'application/pdf' });
+      const url = await getDownloadURL(fileRef);
+      await setDoc(doc(db, 'study_rooms', roomId, 'workspaceQuestions', questionId), {
+        kind: 'pdf',
+        title: file.name.slice(0, 160),
+        fileName: file.name.slice(0, 160),
+        url,
+        createdBy: userId,
+        createdAtMs: Date.now(),
+        createdAt: serverTimestamp(),
+      });
+    } catch (error: any) {
+      setQuestionError(error?.message || 'Could not upload this PDF.');
+    } finally {
+      setUploadingPdf(false);
+    }
+  };
+
   const locked = roomClosed;
 
   return (
@@ -152,6 +208,7 @@ export const StudyRoomWorkspace: React.FC<StudyRoomWorkspaceProps> = ({
       <div className="flex gap-1 overflow-x-auto p-1 rounded-xl bg-slate-100 dark:bg-[#141418] mb-3">
         <button type="button" onClick={() => setTab('notes')} className={tabClass(tab === 'notes')}><NotebookPen className="w-3.5 h-3.5" />Notes</button>
         <button type="button" onClick={() => setTab('resources')} className={tabClass(tab === 'resources')}><Link2 className="w-3.5 h-3.5" />Resources</button>
+        <button type="button" onClick={() => setTab('questions')} className={tabClass(tab === 'questions')}><ClipboardList className="w-3.5 h-3.5" />Questions</button>
         <button type="button" onClick={() => setTab('polls')} className={tabClass(tab === 'polls')}><ClipboardList className="w-3.5 h-3.5" />Polls</button>
         <button type="button" onClick={() => setTab('tasks')} className={tabClass(tab === 'tasks')}><CheckSquare className="w-3.5 h-3.5" />Tasks</button>
       </div>
@@ -184,6 +241,49 @@ export const StudyRoomWorkspace: React.FC<StudyRoomWorkspaceProps> = ({
               </div>
             ))}
             {resources.length === 0 && <p className="text-xs text-slate-500 dark:text-zinc-500">No resources pinned yet.</p>}
+          </div>
+        </div>
+      )}
+
+      {tab === 'questions' && (
+        <div className="space-y-3">
+          {canModerate && (
+            <div className="rounded-xl border border-[#22C55E]/30 bg-[#22C55E]/5 p-3 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold text-slate-800 dark:text-zinc-100">Host question delivery</p>
+                <div className="flex gap-2">
+                  <button type="button" onClick={onHostVideo} disabled={locked} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-[#27272A] px-2.5 py-1.5 text-[11px] font-bold disabled:opacity-50"><Video className="w-3.5 h-3.5 text-[#22C55E]" />Video yourself</button>
+                  <button type="button" onClick={onHostScreenShare} disabled={locked} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-[#27272A] px-2.5 py-1.5 text-[11px] font-bold disabled:opacity-50"><Monitor className="w-3.5 h-3.5 text-[#22C55E]" />Share screen</button>
+                </div>
+              </div>
+              <textarea
+                value={questionText}
+                onChange={(event) => setQuestionText(event.target.value)}
+                disabled={locked}
+                placeholder="Paste or type a question for everyone..."
+                className="w-full min-h-28 resize-y rounded-lg border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#141418] px-3 py-2 text-sm outline-none focus:border-[#22C55E]"
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => void publishQuestionText()} disabled={locked || !questionText.trim()} className="rounded-lg bg-[#22C55E] text-white px-3 py-2 text-xs font-bold disabled:opacity-50">Publish text</button>
+                <label className="cursor-pointer rounded-lg border border-slate-200 dark:border-[#27272A] px-3 py-2 text-xs font-bold">
+                  {uploadingPdf ? 'Uploading...' : 'Upload question PDF'}
+                  <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={(event) => void uploadQuestionPdf(event.target.files?.[0])} disabled={locked || uploadingPdf} />
+                </label>
+              </div>
+              {questionError && <p className="text-xs font-semibold text-rose-500">{questionError}</p>}
+            </div>
+          )}
+          <div className="space-y-2">
+            {questions.map((question) => (
+              <article key={question.id} className="rounded-xl border border-slate-200 dark:border-[#27272A] p-3">
+                {question.kind === 'pdf' ? (
+                  <a href={question.url} target="_blank" rel="noreferrer" className="text-sm font-bold text-[#16A34A] hover:underline">{question.fileName || question.title}</a>
+                ) : (
+                  <p className="whitespace-pre-wrap text-sm text-slate-800 dark:text-zinc-100">{question.text}</p>
+                )}
+              </article>
+            ))}
+            {questions.length === 0 && <p className="text-xs text-slate-500 dark:text-zinc-500">No questions published yet.</p>}
           </div>
         </div>
       )}
