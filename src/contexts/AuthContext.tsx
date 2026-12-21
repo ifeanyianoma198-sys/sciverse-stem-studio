@@ -134,7 +134,8 @@ function mapFirebaseAuthError(err: unknown): string {
     return 'Popup was blocked by your browser. Please allow popups for this site and try again.';
   }
   if (code === 'auth/unauthorized-domain') {
-    return 'This domain is not yet authorized in Firebase Authentication.';
+    const hostname = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+    return `Firebase Authentication does not authorize ${hostname}. Add "${hostname}" under Firebase Console > Authentication > Settings > Authorized domains, then try again.`;
   }
   if (code === 'auth/network-request-failed') {
     return 'Network error while connecting to Google. Check your internet connection and try again.';
