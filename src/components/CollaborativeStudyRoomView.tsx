@@ -46,6 +46,7 @@ import { StudyRoomVideoGrid } from './StudyRoomVideoGrid';
 import { StudyRoomChat } from './StudyRoomChat';
 import { StudyRoomNotificationsMenu } from './StudyRoomNotificationsMenu';
 import { StudyRoomStatuses } from './StudyRoomStatuses';
+import { StudyRoomWorkspace } from './StudyRoomWorkspace';
 import { useRoomVoice } from '../hooks/useRoomVoice';
 import {
   disableBackgroundWebPush,
@@ -1719,6 +1720,13 @@ export const CollaborativeStudyRoomView: React.FC = () => {
             }}
           />
         </section>
+
+        <StudyRoomWorkspace
+          roomId={activeRoom.id}
+          userId={user.uid}
+          canModerate={isMod}
+          roomClosed={activeRoom.status === 'closed'}
+        />
 
         {/* Mobile/Tablet Stage Switcher (gives Chat its own roomy WhatsApp-style view) */}
         <div className="xl:hidden flex items-center justify-between gap-2">

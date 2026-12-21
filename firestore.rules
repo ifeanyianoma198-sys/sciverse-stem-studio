@@ -551,6 +551,37 @@ service cloud.firestore {
           );
       }
 
+      // ---- Shared Study Workspace (notes, resources, polls & tasks) ----
+      match /workspace/{document} {
+        allow read: if isRoomMember(roomId);
+        allow create, update: if isRoomMember(roomId) && isNotMuted(roomId) && isRoomMod(roomId);
+        allow delete: if isRoomMod(roomId);
+      }
+
+      match /workspaceResources/{itemId} {
+        allow read: if isRoomMember(roomId);
+        allow create: if isRoomMember(roomId) && isNotMuted(roomId) && incoming().createdBy == request.auth.uid;
+        allow update: if isRoomMember(roomId) && isNotMuted(roomId)
+          && (isRoomMod(roomId) || existing().createdBy == request.auth.uid);
+        allow delete: if isRoomMember(roomId)
+          && (isRoomMod(roomId) || existing().createdBy == request.auth.uid);
+      }
+
+      match /workspacePolls/{pollId} {
+        allow read: if isRoomMember(roomId);
+        allow create: if isRoomMember(roomId) && isNotMuted(roomId) && incoming().createdBy == request.auth.uid;
+        allow update: if isRoomMember(roomId) && isNotMuted(roomId)
+          && (isRoomMod(roomId) || incoming().diff(existing()).affectedKeys().hasOnly(['votes']));
+        allow delete: if isRoomMember(roomId) && (isRoomMod(roomId) || existing().createdBy == request.auth.uid);
+      }
+
+      match /workspaceTasks/{taskId} {
+        allow read: if isRoomMember(roomId);
+        allow create: if isRoomMember(roomId) && isNotMuted(roomId) && incoming().createdBy == request.auth.uid;
+        allow update: if isRoomMember(roomId) && isNotMuted(roomId);
+        allow delete: if isRoomMember(roomId) && (isRoomMod(roomId) || existing().createdBy == request.auth.uid);
+      }
+
       // ---- Shared Messages, Questions, Photos, Videos & Reactions ----
       match /messages/{msgId} {
         allow list: if isRoomMember(roomId);
