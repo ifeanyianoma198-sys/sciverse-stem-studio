@@ -12103,14 +12103,22 @@ Rules:
 - Do not include markdown or a code fence.`;
   try {
     const ai = new GoogleGenAI12({ apiKey, httpOptions: { headers: { "User-Agent": "aistudio-build" } } });
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash-lite",
-      contents: [{ text: prompt }],
-      config: {
-        responseMimeType: "application/json",
-        thinkingConfig: { thinkingLevel: ThinkingLevel12.MINIMAL }
+    const models = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-4-hydrogen"];
+    let response = null;
+    let lastError = null;
+    for (const model of models) {
+      try {
+        const config = { responseMimeType: "application/json" };
+        config.thinkingConfig = model === "gemini-4-hydrogen" ? { thinkingLevel: ThinkingLevel12.LOW } : { thinkingLevel: ThinkingLevel12.MINIMAL };
+        response = await ai.models.generateContent({ model, contents: [{ text: prompt }], config });
+        break;
+      } catch (error) {
+        lastError = error;
+        const code = Number(error?.error?.code);
+        if (code && code !== 503 && code !== 429) break;
       }
-    });
+    }
+    if (!response) throw lastError || new Error("AI question generation is temporarily unavailable.");
     const parsed = repairAndParseJson9(response.text);
     const questions = Array.isArray(parsed?.questions) ? parsed.questions : [];
     const normalized = questions.slice(0, count).map((question) => {
@@ -12127,6 +12135,14 @@ Rules:
     if (!normalized.length) throw new Error("AI returned no valid questions.");
     return sendJson9(res, 200, { questions: normalized });
   } catch (error) {
+    const providerCode = Number(error?.error?.code);
+    const statusText = String(error?.status || error?.error?.status || "").toUpperCase();
+    if (providerCode === 503 || providerCode === 429 || statusText === "UNAVAILABLE" || statusText === "RESOURCE_EXHAUSTED") {
+      return sendJson9(res, 503, {
+        error: "The AI model is temporarily busy or unavailable. Please try again shortly.",
+        retryable: true
+      });
+    }
     return sendJson9(res, 502, { error: error?.message || "AI question generation failed." });
   }
 }

@@ -162,7 +162,13 @@ export const StudyRoomExams: React.FC<StudyRoomExamsProps> = ({
         }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error || 'AI question generation failed.');
+      if (!response.ok) {
+        const message =
+          typeof payload?.error === 'string'
+            ? payload.error
+            : payload?.error?.message || 'AI question generation failed.';
+        throw new Error(message);
+      }
       const generated = (payload?.questions || []).filter(
         (question: any) =>
           String(question?.prompt || '').trim() &&
@@ -172,7 +178,10 @@ export const StudyRoomExams: React.FC<StudyRoomExamsProps> = ({
       if (!generated.length) throw new Error('AI did not return valid questions.');
       setDraftQuestions((current) => [...current, ...generated]);
     } catch (error: any) {
-      setAiError(error?.message || 'AI question generation failed.');
+      setAiError(
+        error?.message ||
+          'AI question generation failed. The model may be busy; please try again shortly.'
+      );
     } finally {
       setAiBusy(false);
     }
