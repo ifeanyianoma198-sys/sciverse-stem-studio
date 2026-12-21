@@ -176,7 +176,23 @@ export const StudyRoomExams: React.FC<StudyRoomExamsProps> = ({
           question.options.length === 4
       );
       if (!generated.length) throw new Error('AI did not return valid questions.');
-      setDraftQuestions((current) => [...current, ...generated]);
+      const questions = [...draftQuestions, ...generated];
+      const examTitle =
+        title.trim() || `${aiSubject.trim() || 'General'} — ${aiTopic.trim()}`.slice(0, 160);
+      await setDoc(doc(collection(db, 'study_rooms', roomId, 'exams')), {
+        ownerId: userId,
+        title: examTitle,
+        durationMinutes: Math.max(1, Math.min(360, Number(durationMinutes))),
+        passMark: Math.max(0, Math.min(100, Number(passMark))),
+        status: 'published',
+        questions,
+        createdBy: userId,
+        createdAtMs: Date.now(),
+        createdAt: serverTimestamp(),
+      });
+      setTitle('');
+      setDraftQuestions([]);
+      setAiError('');
     } catch (error: any) {
       setAiError(
         error?.message ||
