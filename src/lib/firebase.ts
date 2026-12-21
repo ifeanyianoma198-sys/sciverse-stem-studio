@@ -15,28 +15,41 @@ export const firebaseApp = initializeApp(firebaseConfig);
 export const auth = getAuth(firebaseApp);
 
 function createResilientFirestore(): Firestore {
+  const firestoreDatabaseId = (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId;
+
   try {
-    return initializeFirestore(
-      firebaseApp,
-      {
-        experimentalAutoDetectLongPolling: true,
-        localCache: persistentLocalCache({
-          tabManager: persistentMultipleTabManager(),
-        }),
-      },
-      firebaseConfig.firestoreDatabaseId
-    );
+    return firestoreDatabaseId
+      ? initializeFirestore(
+          firebaseApp,
+          {
+            experimentalAutoDetectLongPolling: true,
+            localCache: persistentLocalCache({
+              tabManager: persistentMultipleTabManager(),
+            }),
+          },
+          firestoreDatabaseId
+        )
+      : initializeFirestore(firebaseApp, {
+          experimentalAutoDetectLongPolling: true,
+          localCache: persistentLocalCache({
+            tabManager: persistentMultipleTabManager(),
+          }),
+        });
   } catch {
     try {
-      return initializeFirestore(
-        firebaseApp,
-        {
-          experimentalAutoDetectLongPolling: true,
-        },
-        firebaseConfig.firestoreDatabaseId
-      );
+      return firestoreDatabaseId
+        ? initializeFirestore(
+            firebaseApp,
+            {
+              experimentalAutoDetectLongPolling: true,
+            },
+            firestoreDatabaseId
+          )
+        : initializeFirestore(firebaseApp, {
+            experimentalAutoDetectLongPolling: true,
+          });
     } catch {
-      return getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
+      return firestoreDatabaseId ? getFirestore(firebaseApp, firestoreDatabaseId) : getFirestore(firebaseApp);
     }
   }
 }

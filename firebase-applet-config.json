@@ -1,12 +1,9 @@
 {
-  "projectId": "amplified-course-tvk22",
-  "appId": "1:914461424117:web:6a5d53e12d33a308bf88bc",
-  "apiKey": "AIzaSyAk98r6h1MIp1bPLrHEb60l2751nHfPsd8",
-  "authDomain": "amplified-course-tvk22.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-39d2e202-683f-4f5d-b6c9-c359c62b67c0",
-  "storageBucket": "amplified-course-tvk22.firebasestorage.app",
-  "messagingSenderId": "914461424117",
-  "measurementId": "",
-  "oAuthClientId": "914461424117-m049c436frmta5l6cih3redhc5jchpna.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "apiKey": "AIzaSyDOu8-DX5KlDF7eFI-KXv5A-ahkynvFqnw",
+  "authDomain": "smart-solve-40fb3.firebaseapp.com",
+  "projectId": "smart-solve-40fb3",
+  "storageBucket": "smart-solve-40fb3.firebasestorage.app",
+  "messagingSenderId": "468499440691",
+  "appId": "1:468499440691:web:c8842809213e7160226f46",
+  "measurementId": "G-JTFZJ2HJPG"
 }
