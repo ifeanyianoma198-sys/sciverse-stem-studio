@@ -588,6 +588,12 @@ service cloud.firestore {
           && incoming().createdBy == request.auth.uid;
         allow update: if isRoomMember(roomId) && isRoomMod(roomId) && isNotMuted(roomId);
         allow delete: if isRoomMember(roomId) && isRoomMod(roomId);
+
+        match /media_chunks/{chunkId} {
+          allow read: if isRoomMember(roomId);
+          allow create, update: if isRoomMember(roomId) && isRoomMod(roomId) && isNotMuted(roomId);
+          allow delete: if isRoomMember(roomId) && isRoomMod(roomId);
+        }
       }
 
       // ---- Shared Messages, Questions, Photos, Videos & Reactions ----

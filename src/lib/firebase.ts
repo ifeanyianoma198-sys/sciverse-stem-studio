@@ -1,6 +1,5 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { getStorage } from 'firebase/storage';
 import {
   doc,
   getDocFromServer,
@@ -14,7 +13,6 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 export const firebaseApp = initializeApp(firebaseConfig);
 export const auth = getAuth(firebaseApp);
-export const storage = getStorage(firebaseApp);
 
 function createResilientFirestore(): Firestore {
   const firestoreDatabaseId = (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId;

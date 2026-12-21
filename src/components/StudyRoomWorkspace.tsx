@@ -3,6 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocs,
   onSnapshot,
   orderBy,
   query,
@@ -10,11 +11,33 @@ import {
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { CheckSquare, ClipboardList, Link2, Monitor, NotebookPen, Plus, Trash2, Video } from 'lucide-react';
-import { db, storage } from '../lib/firebase';
+import { db } from '../lib/firebase';
 
 type WorkspaceTab = 'notes' | 'resources' | 'questions' | 'polls' | 'tasks';
+
+const PDF_CHUNK_CHARS = 420_000;
+const MAX_QUESTION_PDF_BYTES = 5 * 1024 * 1024;
+
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const comma = result.indexOf(',');
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.onerror = () => reject(reader.error || new Error('Could not read PDF.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function base64ToPdfBlob(base64: string): Blob {
+  const bytes = atob(base64);
+  const output = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i += 1) output[i] = bytes.charCodeAt(i);
+  return new Blob([output], { type: 'application/pdf' });
+}
 
 interface StudyRoomWorkspaceProps {
   roomId: string;
@@ -46,6 +69,7 @@ export const StudyRoomWorkspace: React.FC<StudyRoomWorkspaceProps> = ({
   const [polls, setPolls] = useState<any[]>([]);
   const [tasks, setTasks] = useState<any[]>([]);
   const [questions, setQuestions] = useState<any[]>([]);
+  const [pdfUrls, setPdfUrls] = useState<Record<string, string>>({});
   const [questionText, setQuestionText] = useState('');
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [questionError, setQuestionError] = useState('');
@@ -83,6 +107,40 @@ export const StudyRoomWorkspace: React.FC<StudyRoomWorkspaceProps> = ({
       unsubQuestions();
     };
   }, [roomId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const createdUrls: string[] = [];
+    const loadPdfs = async () => {
+      const next: Record<string, string> = {};
+      for (const question of questions.filter((item) => item.kind === 'pdf' && item.chunkCount > 0)) {
+        try {
+          const snapshot = await getDocs(
+            query(
+              collection(db, 'study_rooms', roomId, 'workspaceQuestions', question.id, 'media_chunks'),
+              orderBy('index')
+            )
+          );
+          const chunks = snapshot.docs
+            .map((item) => item.data())
+            .sort((a, b) => Number(a.index) - Number(b.index))
+            .map((item) => String(item.data || ''));
+          if (chunks.length === 0) continue;
+          const url = URL.createObjectURL(base64ToPdfBlob(chunks.join('')));
+          createdUrls.push(url);
+          next[question.id] = url;
+        } catch {
+          // Keep the question visible even if its PDF chunks cannot be loaded.
+        }
+      }
+      if (!cancelled) setPdfUrls(next);
+    };
+    void loadPdfs();
+    return () => {
+      cancelled = true;
+      for (const url of createdUrls) URL.revokeObjectURL(url);
+    };
+  }, [questions, roomId]);
 
   const saveNote = async (text: string) => {
     setNote(text);
@@ -169,21 +227,31 @@ export const StudyRoomWorkspace: React.FC<StudyRoomWorkspaceProps> = ({
   const uploadQuestionPdf = async (file?: File) => {
     if (!file) return;
     setQuestionError('');
-    if (file.type !== 'application/pdf' || file.size > 15 * 1024 * 1024) {
-      setQuestionError('Choose a PDF smaller than 15 MB.');
+    if (file.type !== 'application/pdf' || file.size > MAX_QUESTION_PDF_BYTES) {
+      setQuestionError('Choose a PDF smaller than 5 MB.');
       return;
     }
     setUploadingPdf(true);
     try {
       const questionId = doc(collection(db, 'study_rooms', roomId, 'workspaceQuestions')).id;
-      const fileRef = ref(storage, `study-rooms/${roomId}/questions/${questionId}-${file.name}`);
-      await uploadBytes(fileRef, file, { contentType: 'application/pdf' });
-      const url = await getDownloadURL(fileRef);
+      const base64 = await readFileAsBase64(file);
+      const chunks: string[] = [];
+      for (let i = 0; i < base64.length; i += PDF_CHUNK_CHARS) chunks.push(base64.slice(i, i + PDF_CHUNK_CHARS));
+      if (chunks.length > 35) {
+        throw new Error('PDF is too large for room uploads. Choose a PDF under 5 MB.');
+      }
+      for (let index = 0; index < chunks.length; index += 1) {
+        await setDoc(doc(db, 'study_rooms', roomId, 'workspaceQuestions', questionId, 'media_chunks', `chunk_${index}`), {
+          index,
+          data: chunks[index],
+          createdAt: serverTimestamp(),
+        });
+      }
       await setDoc(doc(db, 'study_rooms', roomId, 'workspaceQuestions', questionId), {
         kind: 'pdf',
         title: file.name.slice(0, 160),
         fileName: file.name.slice(0, 160),
-        url,
+        chunkCount: chunks.length,
         createdBy: userId,
         createdAtMs: Date.now(),
         createdAt: serverTimestamp(),
@@ -277,7 +345,7 @@ export const StudyRoomWorkspace: React.FC<StudyRoomWorkspaceProps> = ({
             {questions.map((question) => (
               <article key={question.id} className="rounded-xl border border-slate-200 dark:border-[#27272A] p-3">
                 {question.kind === 'pdf' ? (
-                  <a href={question.url} target="_blank" rel="noreferrer" className="text-sm font-bold text-[#16A34A] hover:underline">{question.fileName || question.title}</a>
+                      <a href={pdfUrls[question.id]} target="_blank" rel="noreferrer" className="text-sm font-bold text-[#16A34A] hover:underline">{question.fileName || question.title}</a>
                 ) : (
                   <p className="whitespace-pre-wrap text-sm text-slate-800 dark:text-zinc-100">{question.text}</p>
                 )}
