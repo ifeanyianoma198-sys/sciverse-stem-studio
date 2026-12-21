@@ -15,8 +15,9 @@ import {
 } from 'firebase/firestore';
 import { CheckSquare, ClipboardList, Link2, Monitor, NotebookPen, Plus, Trash2, Video } from 'lucide-react';
 import { db } from '../lib/firebase';
+import { StudyRoomExams } from './StudyRoomExams';
 
-type WorkspaceTab = 'notes' | 'resources' | 'questions' | 'polls' | 'tasks';
+type WorkspaceTab = 'notes' | 'resources' | 'questions' | 'exams' | 'polls' | 'tasks';
 
 const PDF_CHUNK_CHARS = 420_000;
 const MAX_QUESTION_PDF_BYTES = 5 * 1024 * 1024;
@@ -335,9 +336,19 @@ export const StudyRoomWorkspace: React.FC<StudyRoomWorkspaceProps> = ({
         <button type="button" onClick={() => setTab('notes')} className={tabClass(tab === 'notes')}><NotebookPen className="w-3.5 h-3.5" />Notes</button>
         <button type="button" onClick={() => setTab('resources')} className={tabClass(tab === 'resources')}><Link2 className="w-3.5 h-3.5" />Resources</button>
         <button type="button" onClick={() => setTab('questions')} className={tabClass(tab === 'questions')}><ClipboardList className="w-3.5 h-3.5" />Questions</button>
+        <button type="button" onClick={() => setTab('exams')} className={tabClass(tab === 'exams')}><ClipboardList className="w-3.5 h-3.5" />Exams</button>
         <button type="button" onClick={() => setTab('polls')} className={tabClass(tab === 'polls')}><ClipboardList className="w-3.5 h-3.5" />Polls</button>
         <button type="button" onClick={() => setTab('tasks')} className={tabClass(tab === 'tasks')}><CheckSquare className="w-3.5 h-3.5" />Tasks</button>
       </div>
+
+      {tab === 'exams' && (
+        <StudyRoomExams
+          roomId={roomId}
+          userId={userId}
+          canModerate={canModerate}
+          roomClosed={roomClosed}
+        />
+      )}
 
       {tab === 'notes' && (
         <textarea

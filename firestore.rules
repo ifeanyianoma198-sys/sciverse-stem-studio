@@ -607,6 +607,26 @@ service cloud.firestore {
         }
       }
 
+      // ---- Room Examinations ----
+      match /exams/{examId} {
+        allow read: if isRoomMember(roomId);
+        allow create: if isRoomMember(roomId) && isRoomMod(roomId) && isNotMuted(roomId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdBy == request.auth.uid;
+        allow update, delete: if isRoomMember(roomId) && isRoomMod(roomId) && isNotMuted(roomId);
+
+        match /attempts/{attemptUid} {
+          allow read: if isRoomMember(roomId)
+            && (isRoomMod(roomId) || attemptUid == request.auth.uid);
+          allow create, update: if isRoomMember(roomId)
+            && isNotMuted(roomId)
+            && attemptUid == request.auth.uid
+            && incoming().uid == request.auth.uid;
+          allow delete: if isRoomMember(roomId)
+            && (isRoomMod(roomId) || attemptUid == request.auth.uid);
+        }
+      }
+
       // ---- Shared Messages, Questions, Photos, Videos & Reactions ----
       match /messages/{msgId} {
         allow list: if isRoomMember(roomId);
