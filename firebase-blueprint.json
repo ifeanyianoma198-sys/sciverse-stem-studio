@@ -1,0 +1,880 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private student profile owned by a single verified Google account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Student display name.",
+          "maxLength": 100
+        },
+        "studyLevel": {
+          "type": "string",
+          "description": "Academic track or exam level.",
+          "maxLength": 60
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short study focus or exam goal note.",
+          "maxLength": 500
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional Google profile avatar URL.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["ownerId", "fullName", "studyLevel", "bio", "createdAt", "updatedAt"]
+    },
+    "VaultItem": {
+      "title": "VaultItem",
+      "description": "Private saved formula, note, calculation, or exam goal inside a user's study vault.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemType": {
+          "type": "string",
+          "enum": ["formula", "note", "calculation", "goal"],
+          "description": "Category of the saved item."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short title for the saved study item.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "content": {
+          "type": "string",
+          "description": "Formula, derivation, or study note content.",
+          "maxLength": 2000
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject tag for organizing vault items.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "createdAtMs": {
+          "type": "number",
+          "description": "Client display ordering epoch in milliseconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["ownerId", "itemType", "title", "content", "subject", "createdAtMs", "createdAt"]
+    },
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Private cloud backup of pinned formulas, exam goals, recent history, and tutor summary stats.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student display label.",
+          "maxLength": 90
+        },
+        "pinnedFormulas": {
+          "type": "array",
+          "description": "Bounded list of up to 40 pinned formulas."
+        },
+        "examGoals": {
+          "type": "array",
+          "description": "Bounded list of up to 10 exam countdown goals."
+        },
+        "recentHistory": {
+          "type": "array",
+          "description": "Bounded list of up to 50 recent calculation summaries."
+        },
+        "tutorStats": {
+          "type": "object",
+          "description": "Aggregate tutor progress summary numbers."
+        },
+        "syncedAtMs": {
+          "type": "number",
+          "description": "Sync epoch in milliseconds for UI display."
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server sync timestamp."
+        }
+      },
+      "required": ["ownerId", "displayName", "pinnedFormulas", "examGoals", "recentHistory", "tutorStats", "syncedAtMs", "syncedAt"]
+    },
+    "StudyRoomInvite": {
+      "title": "StudyRoomInvite",
+      "description": "Direct lookup document mapping a 6-character room code to a study room ID.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["roomId", "ownerId", "title", "subject", "visibility", "createdAt"]
+    },
+    "StudyRoom": {
+      "title": "StudyRoom",
+      "description": "Real-time collaborative study room with synced whiteboard, chat, Pomodoro timer, voice, and quizzes.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"]
+        },
+        "roomCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 10,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "whiteboardLocked": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "closed"]
+        },
+        "activeQuizId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "timer": {
+          "type": "object",
+          "description": "Synced Pomodoro / Focus timer state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "ownerName",
+        "title",
+        "subject",
+        "description",
+        "visibility",
+        "roomCode",
+        "whiteboardLocked",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomMember": {
+      "title": "RoomMember",
+      "description": "Participant membership, presence heartbeat, role, mute state, and raise-hand status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "moderator", "member"]
+        },
+        "muted": {
+          "type": "boolean"
+        },
+        "handRaised": {
+          "type": "boolean"
+        },
+        "handRaisedAtMs": {
+          "type": "number"
+        },
+        "online": {
+          "type": "boolean"
+        },
+        "lastSeenMs": {
+          "type": "number"
+        },
+        "joinCode": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "muted", "handRaised", "handRaisedAtMs", "online", "lastSeenMs", "joinedAt", "updatedAt"]
+    },
+    "RoomMessage": {
+      "title": "RoomMessage",
+      "description": "Immutable chat message, question, solution, optional LaTeX formula, and optional compressed photo attachment.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90
+        },
+        "type": {
+          "type": "string",
+          "enum": ["chat", "question", "solution"]
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "latex": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "maxLength": 280000
+        },
+        "videoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "videoMime": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "videoName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "videoChunkCount": {
+          "type": "number"
+        },
+        "audioDataUrl": {
+          "type": "string",
+          "maxLength": 450000
+        },
+        "audioDurationSec": {
+          "type": "number"
+        },
+        "replyToId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "replyToAuthor": {
+          "type": "string",
+          "maxLength": 90
+        },
+        "replyToSnippet": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "reactions": {
+          "type": "object",
+          "description": "Emoji reaction keys mapped to bounded arrays of reacting user IDs."
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "authorName", "type", "content", "createdAtMs", "createdAt"]
+    },
+    "DirectMessage": {
+      "title": "DirectMessage",
+      "description": "Private 1-to-1 message (text, photo, video link, or voice note) scoped strictly to the two participants.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90
+        },
+        "recipientId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participants": {
+          "type": "array",
+          "description": "Exactly two participant UIDs allowed to access the private DM thread."
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "maxLength": 280000
+        },
+        "audioDataUrl": {
+          "type": "string",
+          "maxLength": 450000
+        },
+        "audioDurationSec": {
+          "type": "number"
+        },
+        "videoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "videoMime": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "videoName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "videoChunkCount": {
+          "type": "number"
+        },
+        "replyToId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "replyToAuthor": {
+          "type": "string",
+          "maxLength": 90
+        },
+        "replyToSnippet": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "reactions": {
+          "type": "object"
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "authorName", "recipientId", "participants", "content", "createdAtMs", "createdAt"]
+    },
+    "MediaChunk": {
+      "title": "MediaChunk",
+      "description": "Single base64 chunk of an uploaded short video clip inside a study room message.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "index": {
+          "type": "number"
+        },
+        "data": {
+          "type": "string",
+          "maxLength": 450000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "index", "data", "createdAt"]
+    },
+    "WhiteboardStroke": {
+      "title": "WhiteboardStroke",
+      "description": "Single committed vector stroke, shape, or text label on the shared study room whiteboard.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90
+        },
+        "tool": {
+          "type": "string",
+          "enum": ["pen", "eraser", "line", "rect", "circle", "text"]
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "width": {
+          "type": "number"
+        },
+        "points": {
+          "type": "array",
+          "description": "Flat coordinate array [x0, y0, x1, y1, ...], max 400 numbers."
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "authorName", "tool", "color", "width", "points", "createdAtMs", "createdAt"]
+    },
+    "BoardBackground": {
+      "title": "BoardBackground",
+      "description": "Optional compressed question photo displayed behind whiteboard strokes.",
+      "type": "object",
+      "properties": {
+        "uploadedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uploadedByName": {
+          "type": "string",
+          "maxLength": 90
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "maxLength": 500000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uploadedBy", "uploadedByName", "imageDataUrl", "updatedAt"]
+    },
+    "RoomQuiz": {
+      "title": "RoomQuiz",
+      "description": "Multiplayer Quiz Battle round with difficulty and per-question timer.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "maxLength": 90
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["Easy", "Medium", "Hard"]
+        },
+        "secondsPerQuestion": {
+          "type": "number"
+        },
+        "totalTimeLimitSec": {
+          "type": "number"
+        },
+        "generatedByAi": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "finished"]
+        },
+        "questions": {
+          "type": "array",
+          "description": "Up to 10 normalized multiple-choice questions."
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "authorName", "subject", "topic", "difficulty", "secondsPerQuestion", "status", "questions", "createdAtMs", "createdAt"]
+    },
+    "QuizSubmission": {
+      "title": "QuizSubmission",
+      "description": "Single student's locked submission for a Quiz Battle round.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90
+        },
+        "score": {
+          "type": "number"
+        },
+        "totalQuestions": {
+          "type": "number"
+        },
+        "timeTakenSec": {
+          "type": "number"
+        },
+        "answers": {
+          "type": "array",
+          "description": "Selected letter choices per question."
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "score", "totalQuestions", "timeTakenSec", "answers", "submittedAt"]
+    },
+    "VoicePeer": {
+      "title": "VoicePeer",
+      "description": "Active WebRTC audio participant entry inside a study room.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90
+        },
+        "muted": {
+          "type": "boolean"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "cameraOn": {
+          "type": "boolean"
+        },
+        "screenSharing": {
+          "type": "boolean"
+        },
+        "joinedAtMs": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "muted", "active", "joinedAtMs", "updatedAt"]
+    },
+    "VoiceSignal": {
+      "title": "VoiceSignal",
+      "description": "Ephemeral WebRTC SDP offer/answer or ICE candidate message routed to a single peer.",
+      "type": "object",
+      "properties": {
+        "fromUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["offer", "answer", "ice"]
+        },
+        "payload": {
+          "type": "string",
+          "maxLength": 16000
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["fromUid", "toUid", "type", "payload", "createdAtMs", "createdAt"]
+    },
+    "RoomStatus": {
+      "title": "RoomStatus",
+      "description": "24-hour WhatsApp-style study status update (text card, photo, uploaded video, or video link) visible to room members.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["text", "image", "video", "video_link"]
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "bgColor": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "maxLength": 280000
+        },
+        "videoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "videoMime": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "videoName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "videoChunkCount": {
+          "type": "number"
+        },
+        "reactions": {
+          "type": "object",
+          "description": "Emoji reaction keys mapped to bounded arrays of reacting user IDs."
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "expiresAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "authorName", "kind", "text", "bgColor", "createdAtMs", "expiresAtMs", "createdAt"]
+    },
+    "StatusView": {
+      "title": "StatusView",
+      "description": "Per-viewer read receipt recording when a room member viewed a study status.",
+      "type": "object",
+      "properties": {
+        "viewerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "viewerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90
+        },
+        "viewedAtMs": {
+          "type": "number"
+        },
+        "viewedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["viewerId", "viewerName", "viewedAtMs", "viewedAt"]
+    }
+  },
+  "firestore": {
+    "/user_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private student profile documents scoped strictly to request.auth.uid."
+    },
+    "/user_profiles/{userId}/vault_items/{itemId}": {
+      "schema": { "$ref": "#/entities/VaultItem" },
+      "description": "Private study vault subcollection scoped strictly to the owning user."
+    },
+    "/user_workspaces/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Private cross-device cloud sync document scoped strictly to request.auth.uid."
+    },
+    "/study_room_invites/{roomCode}": {
+      "schema": { "$ref": "#/entities/StudyRoomInvite" },
+      "description": "Direct lookup by uppercase 6-char room code (no enumeration/list)."
+    },
+    "/study_rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/StudyRoom" },
+      "description": "Collaborative study rooms with public discovery and private invite-code isolation."
+    },
+    "/study_rooms/{roomId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/RoomMember" },
+      "description": "Room participants, roles, online presence heartbeats, and raised hands."
+    },
+    "/study_rooms/{roomId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/RoomMessage" },
+      "description": "Shared messages, questions, LaTeX solutions, photos, videos, replies, and emoji reactions."
+    },
+    "/study_rooms/{roomId}/messages/{msgId}/media_chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/MediaChunk" },
+      "description": "Bounded base64 chunks for uploaded short video clips."
+    },
+    "/study_rooms/{roomId}/direct_messages/{threadId}/items/{msgId}": {
+      "schema": { "$ref": "#/entities/DirectMessage" },
+      "description": "Private 1-to-1 direct messages inside a study room scoped to the two participants."
+    },
+    "/study_rooms/{roomId}/direct_messages/{threadId}/items/{msgId}/media_chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/MediaChunk" },
+      "description": "Bounded base64 chunks for uploaded short video clips inside a private 1-to-1 DM."
+    },
+    "/study_rooms/{roomId}/statuses/{statusId}": {
+      "schema": { "$ref": "#/entities/RoomStatus" },
+      "description": "24-hour study status stories shared with members inside a study room."
+    },
+    "/study_rooms/{roomId}/statuses/{statusId}/media_chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/MediaChunk" },
+      "description": "Bounded base64 chunks for uploaded short video clips inside a study room status."
+    },
+    "/study_rooms/{roomId}/statuses/{statusId}/views/{viewerUid}": {
+      "schema": { "$ref": "#/entities/StatusView" },
+      "description": "Viewer receipt documents recording which room members viewed a status."
+    },
+    "/study_rooms/{roomId}/strokes/{strokeId}": {
+      "schema": { "$ref": "#/entities/WhiteboardStroke" },
+      "description": "Synced whiteboard strokes, geometric shapes, and text annotations."
+    },
+    "/study_rooms/{roomId}/board_assets/{assetId}": {
+      "schema": { "$ref": "#/entities/BoardBackground" },
+      "description": "Optional single background problem image behind whiteboard strokes."
+    },
+    "/study_rooms/{roomId}/quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/RoomQuiz" },
+      "description": "Multiplayer Quiz Battle rounds."
+    },
+    "/study_rooms/{roomId}/quizzes/{quizId}/submissions/{subUid}": {
+      "schema": { "$ref": "#/entities/QuizSubmission" },
+      "description": "Student submissions and scores for a Quiz Battle round."
+    },
+    "/study_rooms/{roomId}/voice_peers/{peerUid}": {
+      "schema": { "$ref": "#/entities/VoicePeer" },
+      "description": "Active WebRTC live voice room participants."
+    },
+    "/study_rooms/{roomId}/voice_signals/{signalId}": {
+      "schema": { "$ref": "#/entities/VoiceSignal" },
+      "description": "Ephemeral peer-to-peer WebRTC signaling messages."
+    }
+  }
+}

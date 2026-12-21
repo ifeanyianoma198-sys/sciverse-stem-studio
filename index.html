@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>SciVerse — Math, Physics, Biology, Animals &amp; 3D Space Studio</title>
+    <meta name="description" content="SciVerse is an all-in-one mathematics, physics, chemistry, 3D human anatomy, wildlife encyclopedia, and 3D solar system learning studio." />
+    <meta property="og:title" content="SciVerse — Math, Science, Bio &amp; 3D Space Studio" />
+    <meta property="og:description" content="Explore math, physics, chemistry, 3D human anatomy, animals &amp; subspecies, and the 3D solar system in one fast studio." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- PWA Compliance (Pure Black & Emerald Green Theme) -->
+    <link rel="manifest" href="/manifest.json?v=3" />
+    <meta name="theme-color" content="#080C14" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="application-name" content="SciVerse" />
+    <meta name="apple-mobile-web-app-title" content="SciVerse" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/sciverse-apple-touch-icon.png?v=3" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/sciverse-192x192.png?v=3" />
+    <link rel="icon" type="image/svg+xml" href="/sciverse-icon.svg?v=3" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
+    <script>
+      (function() {
+        try {
+          var pref = localStorage.getItem('smartsolve_theme_preference');
+          var isDark = pref === 'dark' || ((!pref || pref === 'system') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          if (isDark) {
+            root.classList.add('dark');
+            root.setAttribute('data-theme', 'dark');
+            root.style.colorScheme = 'dark';
+          } else {
+            root.classList.add('light');
+            root.setAttribute('data-theme', 'light');
+            root.style.colorScheme = 'light';
+          }
+        } catch(e) {}
+      })();
+    </script>
+    <style>
+      #smartsolve-boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9998;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #F4F7FB;
+        color: #0F172A;
+        font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      }
+      html.dark #smartsolve-boot-splash {
+        background: #07090D;
+        color: #F8FAFC;
+      }
+      #smartsolve-boot-splash .ss-mark {
+        width: 68px;
+        height: 68px;
+        border-radius: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgba(34, 197, 94, 0.38);
+        background: #FFFFFF;
+        color: #22C55E;
+        font-family: ui-monospace, monospace;
+        font-size: 24px;
+        font-weight: 800;
+        margin-bottom: 14px;
+        box-shadow: 0 14px 34px rgba(34, 197, 94, 0.16);
+      }
+      html.dark #smartsolve-boot-splash .ss-mark {
+        background: #0F131A;
+      }
+      #smartsolve-boot-splash .ss-title {
+        font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
+        font-size: 22px;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+      }
+      #smartsolve-boot-splash .ss-title span {
+        color: #22C55E;
+      }
+      #smartsolve-boot-splash .ss-sub {
+        font-size: 12px;
+        opacity: 0.68;
+        margin-top: 4px;
+      }
+    </style>
+  </head>
+  <body class="transition-colors duration-200">
+    <div id="smartsolve-boot-splash" aria-hidden="true">
+      <div class="ss-mark">
+        <svg viewBox="0 0 64 64" width="38" height="38" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="32" cy="32" rx="24" ry="10" transform="rotate(-32 32 32)" stroke="#06B6D4" stroke-width="2.8"/>
+          <ellipse cx="32" cy="32" rx="24" ry="10" transform="rotate(32 32 32)" stroke="#22C55E" stroke-width="3"/>
+          <circle cx="50" cy="20" r="3" fill="#38BDF8"/>
+          <circle cx="14" cy="44" r="3" fill="#4ADE80"/>
+          <circle cx="32" cy="32" r="12" fill="#22C55E"/>
+          <path d="M36.5 27C33.5 25.5 27.5 26.2 27.5 29.4C27.5 32.6 37 31.4 37 34.8C37 38 31 38.6 27.2 36.8" stroke="#FFFFFF" stroke-width="2.7" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="ss-title">Sci<span>Verse</span></div>
+      <div class="ss-sub" id="smartsolve-boot-status">Math, Science, Space &amp; Bio Studio</div>
+      <button id="smartsolve-boot-recover" type="button" style="display:none;margin-top:16px;padding:10px 18px;border-radius:12px;border:none;background:#22C55E;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Reload &amp; Reset Cache</button>
+    </div>
+    <div id="root"></div>
+    <script>
+      (function() {
+        function showBootRecovery(msg) {
+          if (window.__SMARTSOLVE_MOUNTED__) return;
+          var splash = document.getElementById('smartsolve-boot-splash');
+          var sub = document.getElementById('smartsolve-boot-status');
+          var btn = document.getElementById('smartsolve-boot-recover');
+          if (!splash || !sub || !btn) return;
+          sub.textContent = msg || 'Taking longer than expected. Tap below to refresh.';
+          sub.style.opacity = '0.9';
+          btn.style.display = 'inline-block';
+          btn.onclick = function() {
+            var finish = function() { window.location.reload(); };
+            try {
+              if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.getRegistrations().then(function(regs) {
+                  return Promise.all(regs.map(function(r) { return r.unregister(); }));
+                }).then(function() {
+                  if ('caches' in window) {
+                    return caches.keys().then(function(keys) {
+                      return Promise.all(keys.map(function(k) { return caches.delete(k); }));
+                    });
+                  }
+                }).then(finish, finish);
+                return;
+              }
+            } catch (e) {}
+            finish();
+          };
+        }
+        window.addEventListener('error', function() {
+          if (!window.__SMARTSOLVE_MOUNTED__) {
+            showBootRecovery('App update detected or script failed to load.');
+          }
+        });
+        window.setTimeout(function() {
+          if (!window.__SMARTSOLVE_MOUNTED__) {
+            showBootRecovery('App is still loading. Tap below to clear cache and reload.');
+          }
+        }, 6500);
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+    <script>
+      window.addEventListener('beforeinstallprompt', function(e) {
+        e.preventDefault();
+        window.__SCIVERSE_DEFERRED_PROMPT__ = e;
+      });
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+          var isDevHost =
+            window.location.hostname.indexOf('ais-dev') !== -1 ||
+            window.location.hostname === 'localhost' ||
+            window.location.hostname === '127.0.0.1';
+          if (isDevHost) {
+            navigator.serviceWorker.getRegistrations().then(function(regs) {
+              regs.forEach(function(r) { r.unregister(); });
+            }).catch(function() {});
+            if ('caches' in window) {
+              caches.keys().then(function(keys) {
+                keys.forEach(function(k) { caches.delete(k); });
+              }).catch(function() {});
+            }
+            return;
+          }
+          navigator.serviceWorker.register('/sw.js?v=16', { scope: '/' })
+            .then(function(reg) {
+              if (reg && typeof reg.update === 'function') {
+                reg.update().catch(function() {});
+              }
+            })
+            .catch(function(e) {
+              console.log('SW registration note:', e);
+            });
+        });
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="svBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0D1420"/>
+      <stop offset="55%" stop-color="#080C14"/>
+      <stop offset="100%" stop-color="#05070B"/>
+    </linearGradient>
+
+    <radialGradient id="svAmbient" cx="50%" cy="46%" r="55%">
+      <stop offset="0%" stop-color="#22C55E" stop-opacity="0.28"/>
+      <stop offset="52%" stop-color="#06B6D4" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#05070B" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="svRingEmerald" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#86EFAC"/>
+      <stop offset="50%" stop-color="#22C55E"/>
+      <stop offset="100%" stop-color="#15803D"/>
+    </linearGradient>
+
+    <linearGradient id="svRingCyan" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7DD3FC"/>
+      <stop offset="55%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+
+    <radialGradient id="svCore" cx="38%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#BBF7D0"/>
+      <stop offset="35%" stop-color="#22C55E"/>
+      <stop offset="85%" stop-color="#15803D"/>
+      <stop offset="100%" stop-color="#064E3B"/>
+    </radialGradient>
+
+    <filter id="svGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Deep Space Obsidian App Tile -->
+  <rect width="512" height="512" rx="116" fill="url(#svBg)"/>
+  <rect width="512" height="512" rx="116" fill="url(#svAmbient)"/>
+  <rect x="4" y="4" width="504" height="504" rx="112" fill="none" stroke="#1E293B" stroke-width="4"/>
+
+  <!-- Subtle Starfield Telemetry Dots -->
+  <g fill="#E2E8F0">
+    <circle cx="104" cy="118" r="3" opacity="0.55"/>
+    <circle cx="408" cy="128" r="2.5" opacity="0.45"/>
+    <circle cx="118" cy="396" r="2.5" opacity="0.4"/>
+    <circle cx="394" cy="388" r="3" opacity="0.55"/>
+    <circle cx="256" cy="74" r="2" opacity="0.35"/>
+    <circle cx="432" cy="256" r="2" opacity="0.35"/>
+  </g>
+
+  <!-- Calibrated Outer Astrolabe Ring -->
+  <circle cx="256" cy="256" r="176" fill="none" stroke="#334155" stroke-width="2" stroke-dasharray="6 10" opacity="0.65"/>
+  <circle cx="256" cy="256" r="144" fill="none" stroke="#1E293B" stroke-width="1.5" opacity="0.8"/>
+
+  <!-- Intersecting Precision Orbital Rings (Space + Atom + Math) -->
+  <g transform="translate(256, 256)" filter="url(#svGlow)">
+    <ellipse rx="176" ry="70" fill="none" stroke="url(#svRingCyan)" stroke-width="10" transform="rotate(-32)"/>
+    <ellipse rx="176" ry="70" fill="none" stroke="url(#svRingEmerald)" stroke-width="11" transform="rotate(32)"/>
+    <ellipse rx="72" ry="176" fill="none" stroke="#4ADE80" stroke-width="5" stroke-opacity="0.45"/>
+  </g>
+
+  <!-- Orbiting Electrons / Worlds -->
+  <circle cx="386" cy="166" r="13" fill="#38BDF8" stroke="#080C14" stroke-width="4"/>
+  <circle cx="126" cy="346" r="13" fill="#4ADE80" stroke="#080C14" stroke-width="4"/>
+  <circle cx="256" cy="80" r="10" fill="#FDE047" stroke="#080C14" stroke-width="3.5"/>
+
+  <!-- Central Glowing SciVerse Core Sphere + Stylized Sigma/S Prism -->
+  <circle cx="256" cy="256" r="76" fill="url(#svCore)" stroke="#86EFAC" stroke-width="4"/>
+  <path
+    d="M286 222 C264 212, 224 216, 224 238 C224 260, 290 250, 290 274 C290 296, 248 300, 222 288"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="15"
+    stroke-linecap="round"
+  />
+</svg>

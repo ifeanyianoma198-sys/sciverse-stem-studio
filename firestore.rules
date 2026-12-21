@@ -1,0 +1,857 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Hardened Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 10 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isSafeHttpUrl(url) {
+      return url is string && url.size() <= 500 && (url == '' || url.matches('^https://.*'));
+    }
+
+    function isSafeImageDataUrl(url, maxLen) {
+      return url is string && url.size() <= maxLen && (url == '' || url.matches('^data:image/(jpeg|jpg|png|webp);base64,.+$'));
+    }
+
+    function isSafeAudioDataUrl(url, maxLen) {
+      return url is string && url.size() <= maxLen && (url == '' || url.matches('^data:audio/(webm|ogg|mp4|mpeg|wav|aac|x-m4a|3gpp)(;[a-zA-Z0-9=.\\s-]+)*;base64,.+$'));
+    }
+
+    function roomDoc(roomId) {
+      return get(/databases/$(database)/documents/study_rooms/$(roomId));
+    }
+
+    function roomMemberDoc(roomId, uid) {
+      return get(/databases/$(database)/documents/study_rooms/$(roomId)/members/$(uid));
+    }
+
+    function isRoomMember(roomId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/study_rooms/$(roomId)/members/$(request.auth.uid));
+    }
+
+    function isRoomOwner(roomId) {
+      return isSignedIn() && roomDoc(roomId).data.ownerId == request.auth.uid;
+    }
+
+    function isRoomMod(roomId) {
+      return isRoomMember(roomId) && (roomMemberDoc(roomId, request.auth.uid).data.role in ['owner', 'moderator']);
+    }
+
+    function isNotMuted(roomId) {
+      return isRoomOwner(roomId) || roomMemberDoc(roomId, request.auth.uid).data.muted == false;
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['ownerId', 'fullName', 'studyLevel', 'bio', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'fullName', 'studyLevel', 'bio', 'photoUrl', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.fullName is string && data.fullName.size() <= 100
+        && data.studyLevel is string && data.studyLevel.size() >= 1 && data.studyLevel.size() <= 60
+        && data.bio is string && data.bio.size() <= 500
+        && (!('photoUrl' in data) || isSafeHttpUrl(data.photoUrl))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVaultItem(data) {
+      return data.keys().hasAll(['ownerId', 'itemType', 'title', 'content', 'subject', 'createdAtMs', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'itemType', 'title', 'content', 'subject', 'createdAtMs', 'createdAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.itemType in ['formula', 'note', 'calculation', 'goal']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.content is string && data.content.size() <= 2000
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
+        && (data.createdAtMs is int || data.createdAtMs is float) && data.createdAtMs >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTutorStats(stats) {
+      return stats is map
+        && stats.keys().hasAll(['topicsCompleted', 'formulasPracticed', 'totalAnswered', 'overallAccuracyPct', 'streak'])
+        && stats.keys().hasOnly(['topicsCompleted', 'formulasPracticed', 'totalAnswered', 'overallAccuracyPct', 'streak'])
+        && (stats.topicsCompleted is int || stats.topicsCompleted is float) && stats.topicsCompleted >= 0
+        && (stats.formulasPracticed is int || stats.formulasPracticed is float) && stats.formulasPracticed >= 0
+        && (stats.totalAnswered is int || stats.totalAnswered is float) && stats.totalAnswered >= 0
+        && (stats.overallAccuracyPct is int || stats.overallAccuracyPct is float) && stats.overallAccuracyPct >= 0 && stats.overallAccuracyPct <= 100
+        && (stats.streak is int || stats.streak is float) && stats.streak >= 0;
+    }
+
+    function isValidUserWorkspace(data) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'pinnedFormulas', 'examGoals', 'recentHistory', 'tutorStats', 'syncedAtMs', 'syncedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'pinnedFormulas', 'examGoals', 'recentHistory', 'tutorStats', 'syncedAtMs', 'syncedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.displayName is string && data.displayName.size() <= 90
+        && data.pinnedFormulas is list && data.pinnedFormulas.size() <= 40
+        && (data.pinnedFormulas.size() == 0 || data.pinnedFormulas[0] is map)
+        && data.examGoals is list && data.examGoals.size() <= 10
+        && (data.examGoals.size() == 0 || data.examGoals[0] is map)
+        && data.recentHistory is list && data.recentHistory.size() <= 50
+        && (data.recentHistory.size() == 0 || data.recentHistory[0] is map)
+        && isValidTutorStats(data.tutorStats)
+        && (data.syncedAtMs is int || data.syncedAtMs is float) && data.syncedAtMs >= 0
+        && data.syncedAt is timestamp;
+    }
+
+    function isValidRoomTimer(timer) {
+      return timer is map
+        && timer.keys().hasAll(['mode', 'running', 'durationSec', 'endAtMs', 'remainingSec'])
+        && timer.keys().hasOnly(['mode', 'running', 'durationSec', 'endAtMs', 'remainingSec'])
+        && timer.mode in ['focus', 'break']
+        && timer.running is bool
+        && (timer.durationSec is int || timer.durationSec is float) && timer.durationSec >= 60 && timer.durationSec <= 7200
+        && (timer.endAtMs is int || timer.endAtMs is float) && timer.endAtMs >= 0
+        && (timer.remainingSec is int || timer.remainingSec is float) && timer.remainingSec >= 0 && timer.remainingSec <= 7200;
+    }
+
+    function isValidStudyRoomInvite(data) {
+      return data.keys().hasAll(['roomId', 'ownerId', 'title', 'subject', 'visibility', 'createdAt'])
+        && data.keys().hasOnly(['roomId', 'ownerId', 'title', 'subject', 'visibility', 'createdAt'])
+        && data.roomId is string && isValidId(data.roomId)
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
+        && data.visibility in ['public', 'private']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStudyRoom(data) {
+      return data.keys().hasAll(['ownerId', 'ownerName', 'title', 'subject', 'description', 'visibility', 'roomCode', 'whiteboardLocked', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'ownerName', 'title', 'subject', 'description', 'visibility', 'roomCode', 'whiteboardLocked', 'status', 'activeQuizId', 'timer', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 90
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
+        && data.description is string && data.description.size() <= 300
+        && data.visibility in ['public', 'private']
+        && isValidRoomCode(data.roomCode)
+        && data.whiteboardLocked is bool
+        && data.status in ['active', 'closed']
+        && (!('activeQuizId' in data) || (data.activeQuizId is string && data.activeQuizId.size() <= 128))
+        && (!('timer' in data) || isValidRoomTimer(data.timer))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoomMember(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'muted', 'handRaised', 'handRaisedAtMs', 'online', 'lastSeenMs', 'joinedAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoUrl', 'role', 'muted', 'handRaised', 'handRaisedAtMs', 'online', 'lastSeenMs', 'joinCode', 'joinedAt', 'updatedAt'])
+        && data.uid is string && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 90
+        && (!('photoUrl' in data) || isSafeHttpUrl(data.photoUrl))
+        && data.role in ['owner', 'moderator', 'member']
+        && data.muted is bool
+        && data.handRaised is bool
+        && (data.handRaisedAtMs is int || data.handRaisedAtMs is float) && data.handRaisedAtMs >= 0
+        && data.online is bool
+        && (data.lastSeenMs is int || data.lastSeenMs is float) && data.lastSeenMs >= 0
+        && (!('joinCode' in data) || (data.joinCode is string && data.joinCode.size() <= 10))
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoomMessage(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'type', 'content', 'createdAtMs', 'createdAt'])
+        && data.keys().hasOnly([
+          'authorId',
+          'authorName',
+          'type',
+          'content',
+          'latex',
+          'imageDataUrl',
+          'videoUrl',
+          'videoMime',
+          'videoName',
+          'videoChunkCount',
+          'audioDataUrl',
+          'audioDurationSec',
+          'replyToId',
+          'replyToAuthor',
+          'replyToSnippet',
+          'reactions',
+          'createdAtMs',
+          'createdAt'
+        ])
+        && data.authorId is string && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 90
+        && data.type in ['chat', 'question', 'solution']
+        && data.content is string && data.content.size() <= 1500
+        && (!('latex' in data) || (data.latex is string && data.latex.size() <= 600))
+        && (!('imageDataUrl' in data) || isSafeImageDataUrl(data.imageDataUrl, 280000))
+        && (!('videoUrl' in data) || isSafeHttpUrl(data.videoUrl))
+        && (!('videoMime' in data) || (data.videoMime is string && data.videoMime.size() <= 60))
+        && (!('videoName' in data) || (data.videoName is string && data.videoName.size() <= 120))
+        && (!('videoChunkCount' in data) || ((data.videoChunkCount is int || data.videoChunkCount is float) && data.videoChunkCount >= 0 && data.videoChunkCount <= 28))
+        && (!('audioDataUrl' in data) || isSafeAudioDataUrl(data.audioDataUrl, 450000))
+        && (!('audioDurationSec' in data) || ((data.audioDurationSec is int || data.audioDurationSec is float) && data.audioDurationSec >= 0 && data.audioDurationSec <= 300))
+        && (!('replyToId' in data) || (data.replyToId is string && data.replyToId.size() <= 128))
+        && (!('replyToAuthor' in data) || (data.replyToAuthor is string && data.replyToAuthor.size() <= 90))
+        && (!('replyToSnippet' in data) || (data.replyToSnippet is string && data.replyToSnippet.size() <= 180))
+        && (!('reactions' in data) || (data.reactions is map && data.reactions.size() <= 12))
+        && (data.createdAtMs is int || data.createdAtMs is float) && data.createdAtMs >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDirectMessage(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'recipientId', 'participants', 'content', 'createdAtMs', 'createdAt'])
+        && data.keys().hasOnly([
+          'authorId',
+          'authorName',
+          'recipientId',
+          'participants',
+          'content',
+          'imageDataUrl',
+          'audioDataUrl',
+          'audioDurationSec',
+          'videoUrl',
+          'videoMime',
+          'videoName',
+          'videoChunkCount',
+          'replyToId',
+          'replyToAuthor',
+          'replyToSnippet',
+          'reactions',
+          'createdAtMs',
+          'createdAt'
+        ])
+        && data.authorId is string && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 90
+        && data.recipientId is string && isValidId(data.recipientId)
+        && data.participants is list && data.participants.size() == 2
+        && data.participants[0] is string && data.participants[1] is string
+        && data.content is string && data.content.size() <= 1500
+        && (!('imageDataUrl' in data) || isSafeImageDataUrl(data.imageDataUrl, 280000))
+        && (!('audioDataUrl' in data) || isSafeAudioDataUrl(data.audioDataUrl, 450000))
+        && (!('audioDurationSec' in data) || ((data.audioDurationSec is int || data.audioDurationSec is float) && data.audioDurationSec >= 0 && data.audioDurationSec <= 300))
+        && (!('videoUrl' in data) || isSafeHttpUrl(data.videoUrl))
+        && (!('videoMime' in data) || (data.videoMime is string && data.videoMime.size() <= 60))
+        && (!('videoName' in data) || (data.videoName is string && data.videoName.size() <= 120))
+        && (!('videoChunkCount' in data) || ((data.videoChunkCount is int || data.videoChunkCount is float) && data.videoChunkCount >= 0 && data.videoChunkCount <= 28))
+        && (!('replyToId' in data) || (data.replyToId is string && data.replyToId.size() <= 128))
+        && (!('replyToAuthor' in data) || (data.replyToAuthor is string && data.replyToAuthor.size() <= 90))
+        && (!('replyToSnippet' in data) || (data.replyToSnippet is string && data.replyToSnippet.size() <= 180))
+        && (!('reactions' in data) || (data.reactions is map && data.reactions.size() <= 12))
+        && (data.createdAtMs is int || data.createdAtMs is float) && data.createdAtMs >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRoomStatus(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'kind', 'text', 'bgColor', 'createdAtMs', 'expiresAtMs', 'createdAt'])
+        && data.keys().hasOnly(['authorId', 'authorName', 'kind', 'text', 'bgColor', 'imageDataUrl', 'videoUrl', 'videoMime', 'videoName', 'videoChunkCount', 'reactions', 'createdAtMs', 'expiresAtMs', 'createdAt'])
+        && data.authorId is string && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 90
+        && data.kind in ['text', 'image', 'video', 'video_link']
+        && data.text is string && data.text.size() <= 400
+        && data.bgColor is string && data.bgColor.size() >= 1 && data.bgColor.size() <= 20
+        && (!('imageDataUrl' in data) || isSafeImageDataUrl(data.imageDataUrl, 280000))
+        && (!('videoUrl' in data) || isSafeHttpUrl(data.videoUrl))
+        && (!('videoMime' in data) || (data.videoMime is string && data.videoMime.size() <= 60))
+        && (!('videoName' in data) || (data.videoName is string && data.videoName.size() <= 120))
+        && (!('videoChunkCount' in data) || ((data.videoChunkCount is int || data.videoChunkCount is float) && data.videoChunkCount >= 0 && data.videoChunkCount <= 28))
+        && (!('reactions' in data) || (data.reactions is map && data.reactions.size() <= 12))
+        && (data.createdAtMs is int || data.createdAtMs is float) && data.createdAtMs >= 0
+        && (data.expiresAtMs is int || data.expiresAtMs is float) && data.expiresAtMs >= data.createdAtMs
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStatusView(data) {
+      return data.keys().hasAll(['viewerId', 'viewerName', 'viewedAtMs', 'viewedAt'])
+        && data.keys().hasOnly(['viewerId', 'viewerName', 'viewedAtMs', 'viewedAt'])
+        && data.viewerId is string && isValidId(data.viewerId)
+        && data.viewerName is string && data.viewerName.size() >= 1 && data.viewerName.size() <= 90
+        && (data.viewedAtMs is int || data.viewedAtMs is float) && data.viewedAtMs >= 0
+        && data.viewedAt is timestamp;
+    }
+
+    function isValidMediaChunk(data) {
+      return data.keys().hasAll(['authorId', 'index', 'data', 'createdAt'])
+        && data.keys().hasOnly(['authorId', 'index', 'data', 'createdAt'])
+        && data.authorId is string && isValidId(data.authorId)
+        && (data.index is int || data.index is float) && data.index >= 0 && data.index <= 27
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 450000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWhiteboardStroke(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'tool', 'color', 'width', 'points', 'createdAtMs', 'createdAt'])
+        && data.keys().hasOnly(['authorId', 'authorName', 'tool', 'color', 'width', 'points', 'text', 'createdAtMs', 'createdAt'])
+        && data.authorId is string && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 90
+        && data.tool in ['pen', 'eraser', 'line', 'rect', 'circle', 'text']
+        && data.color is string && data.color.size() >= 4 && data.color.size() <= 20
+        && (data.width is int || data.width is float) && data.width >= 1 && data.width <= 32
+        && data.points is list && data.points.size() >= 2 && data.points.size() <= 400
+        && (data.points[0] is int || data.points[0] is float)
+        && (!('text' in data) || (data.text is string && data.text.size() <= 120))
+        && (data.createdAtMs is int || data.createdAtMs is float) && data.createdAtMs >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBoardBackground(data) {
+      return data.keys().hasAll(['uploadedBy', 'uploadedByName', 'imageDataUrl', 'updatedAt'])
+        && data.keys().hasOnly(['uploadedBy', 'uploadedByName', 'imageDataUrl', 'updatedAt'])
+        && data.uploadedBy is string && isValidId(data.uploadedBy)
+        && data.uploadedByName is string && data.uploadedByName.size() >= 1 && data.uploadedByName.size() <= 90
+        && isSafeImageDataUrl(data.imageDataUrl, 500000)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoomQuiz(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'subject', 'topic', 'difficulty', 'secondsPerQuestion', 'status', 'questions', 'createdAtMs', 'createdAt'])
+        && data.keys().hasOnly(['authorId', 'authorName', 'subject', 'topic', 'difficulty', 'secondsPerQuestion', 'totalTimeLimitSec', 'generatedByAi', 'status', 'questions', 'createdAtMs', 'createdAt'])
+        && data.authorId is string && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 90
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 120
+        && data.difficulty in ['Easy', 'Medium', 'Hard']
+        && (data.secondsPerQuestion is int || data.secondsPerQuestion is float) && data.secondsPerQuestion >= 0 && data.secondsPerQuestion <= 180
+        && (!('totalTimeLimitSec' in data) || ((data.totalTimeLimitSec is int || data.totalTimeLimitSec is float) && data.totalTimeLimitSec >= 30 && data.totalTimeLimitSec <= 3600))
+        && (!('generatedByAi' in data) || data.generatedByAi is bool)
+        && data.status in ['active', 'finished']
+        && data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 10
+        && (data.questions[0] is map)
+        && (data.createdAtMs is int || data.createdAtMs is float) && data.createdAtMs >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidQuizSubmission(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'score', 'totalQuestions', 'timeTakenSec', 'answers', 'submittedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'score', 'totalQuestions', 'timeTakenSec', 'answers', 'submittedAt'])
+        && data.uid is string && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 90
+        && (data.score is int || data.score is float) && data.score >= 0 && data.score <= 10
+        && (data.totalQuestions is int || data.totalQuestions is float) && data.totalQuestions >= 1 && data.totalQuestions <= 10
+        && (data.timeTakenSec is int || data.timeTakenSec is float) && data.timeTakenSec >= 0 && data.timeTakenSec <= 3600
+        && data.answers is list && data.answers.size() >= 1 && data.answers.size() <= 10
+        && (data.answers[0] is string)
+        && data.submittedAt is timestamp;
+    }
+
+    function isValidVoicePeer(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'muted', 'active', 'joinedAtMs', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'muted', 'active', 'cameraOn', 'screenSharing', 'joinedAtMs', 'updatedAt'])
+        && data.uid is string && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 90
+        && data.muted is bool
+        && data.active is bool
+        && (!('cameraOn' in data) || data.cameraOn is bool)
+        && (!('screenSharing' in data) || data.screenSharing is bool)
+        && (data.joinedAtMs is int || data.joinedAtMs is float) && data.joinedAtMs >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVoiceSignal(data) {
+      return data.keys().hasAll(['fromUid', 'toUid', 'type', 'payload', 'createdAtMs', 'createdAt'])
+        && data.keys().hasOnly(['fromUid', 'toUid', 'type', 'payload', 'createdAtMs', 'createdAt'])
+        && data.fromUid is string && isValidId(data.fromUid)
+        && data.toUid is string && isValidId(data.toUid)
+        && data.type in ['offer', 'answer', 'ice']
+        && data.payload is string && data.payload.size() >= 2 && data.payload.size() <= 16000
+        && (data.createdAtMs is int || data.createdAtMs is float) && data.createdAtMs >= 0
+        && data.createdAt is timestamp;
+    }
+
+    // ---- Student Profiles (Private per Owner, No Enumeration) ----
+    match /user_profiles/{userId} {
+      allow list: if false;
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().ownerId == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'studyLevel', 'bio', 'photoUrl', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // ---- Private Study Vault Items (Master Gate on Parent Profile) ----
+      match /vault_items/{itemId} {
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(itemId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidVaultItem(incoming())
+          && incoming().ownerId == userId
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/user_profiles/$(userId));
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidVaultItem(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().createdAtMs == existing().createdAtMs
+          && incoming().diff(existing()).affectedKeys().hasOnly(['itemType', 'title', 'content', 'subject'])
+          && exists(/databases/$(database)/documents/user_profiles/$(userId));
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+
+    // ---- Private Cloud Workspace Sync (Per Owner, No Enumeration) ----
+    match /user_workspaces/{userId} {
+      allow list: if false;
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserWorkspace(incoming())
+        && incoming().ownerId == userId
+        && incoming().syncedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserWorkspace(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().syncedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'pinnedFormulas',
+          'examGoals',
+          'recentHistory',
+          'tutorStats',
+          'syncedAtMs',
+          'syncedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // ---- Study Room Invite Lookup (Direct Code Lookup Only, No Listing) ----
+    match /study_room_invites/{roomCode} {
+      allow list: if false;
+      allow get: if isSignedIn() && isValidRoomCode(roomCode);
+      allow create: if isSignedIn()
+        && isValidRoomCode(roomCode)
+        && isValidStudyRoomInvite(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/study_rooms/$(incoming().roomId));
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidRoomCode(roomCode) && existing().ownerId == request.auth.uid;
+    }
+
+    // ---- Real-Time Collaborative Study Rooms ----
+    match /study_rooms/{roomId} {
+      allow list: if isSignedIn()
+        && (resource.data.visibility == 'public' || resource.data.ownerId == request.auth.uid);
+      allow get: if isSignedIn()
+        && isValidId(roomId)
+        && (existing().visibility == 'public' || existing().ownerId == request.auth.uid || isRoomMember(roomId));
+      allow create: if isSignedIn()
+        && isValidId(roomId)
+        && isValidStudyRoom(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/study_room_invites/$(incoming().roomCode))
+        && existsAfter(/databases/$(database)/documents/study_rooms/$(roomId)/members/$(request.auth.uid));
+      allow update: if isSignedIn()
+        && isValidId(roomId)
+        && isValidStudyRoom(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().roomCode == existing().roomCode
+        && incoming().visibility == existing().visibility
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'description', 'whiteboardLocked', 'status', 'activeQuizId', 'timer', 'updatedAt']))
+          || (isRoomMod(roomId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['whiteboardLocked', 'activeQuizId', 'timer', 'updatedAt']))
+        );
+      allow delete: if isSignedIn() && isValidId(roomId) && existing().ownerId == request.auth.uid;
+
+      // ---- Room Members & Presence ----
+      match /members/{memberUid} {
+        allow list: if isRoomMember(roomId);
+        allow get: if isSignedIn()
+          && isValidId(roomId)
+          && isValidId(memberUid)
+          && (memberUid == request.auth.uid || isRoomMember(roomId));
+        allow create: if isSignedIn()
+          && isValidId(roomId)
+          && isValidId(memberUid)
+          && memberUid == request.auth.uid
+          && isValidRoomMember(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().joinedAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            (incoming().role == 'owner'
+              && getAfter(/databases/$(database)/documents/study_rooms/$(roomId)).data.ownerId == request.auth.uid)
+            || (incoming().role == 'member'
+              && incoming().muted == false
+              && roomDoc(roomId).data.status == 'active'
+              && roomDoc(roomId).data.visibility == 'public')
+            || (incoming().role == 'member'
+              && incoming().muted == false
+              && roomDoc(roomId).data.status == 'active'
+              && ('joinCode' in incoming())
+              && incoming().joinCode == roomDoc(roomId).data.roomCode)
+          );
+        allow update: if isSignedIn()
+          && isValidId(roomId)
+          && isValidId(memberUid)
+          && isValidRoomMember(incoming())
+          && incoming().uid == existing().uid
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().updatedAt == request.time
+          && (
+            (memberUid == request.auth.uid
+              && isRoomMember(roomId)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'handRaised', 'handRaisedAtMs', 'online', 'lastSeenMs', 'updatedAt']))
+            || (isRoomOwner(roomId)
+              && existing().role != 'owner'
+              && incoming().role in ['moderator', 'member']
+              && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'muted', 'handRaised', 'handRaisedAtMs', 'updatedAt']))
+            || (isRoomMod(roomId)
+              && existing().role == 'member'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['muted', 'handRaised', 'handRaisedAtMs', 'updatedAt']))
+          );
+        allow delete: if isSignedIn()
+          && isValidId(roomId)
+          && isValidId(memberUid)
+          && (
+            (memberUid == request.auth.uid && existing().role != 'owner')
+            || (isRoomOwner(roomId) && existing().role != 'owner')
+            || (isRoomMod(roomId) && existing().role == 'member')
+          );
+      }
+
+      // ---- Shared Messages, Questions, Photos, Videos & Reactions ----
+      match /messages/{msgId} {
+        allow list: if isRoomMember(roomId);
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(msgId) && isRoomMember(roomId);
+        allow create: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && isValidId(msgId)
+          && roomDoc(roomId).data.status == 'active'
+          && isNotMuted(roomId)
+          && isValidRoomMessage(incoming())
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && isValidId(msgId)
+          && roomDoc(roomId).data.status == 'active'
+          && isValidRoomMessage(incoming())
+          && incoming().authorId == existing().authorId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['reactions']);
+        allow delete: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && isValidId(msgId)
+          && (existing().authorId == request.auth.uid || isRoomMod(roomId));
+
+        match /media_chunks/{chunkId} {
+          allow list: if isRoomMember(roomId);
+          allow get: if isSignedIn() && isValidId(roomId) && isValidId(msgId) && isValidId(chunkId) && isRoomMember(roomId);
+          allow create: if isRoomMember(roomId)
+            && isValidId(roomId)
+            && isValidId(msgId)
+            && isValidId(chunkId)
+            && roomDoc(roomId).data.status == 'active'
+            && isNotMuted(roomId)
+            && isValidMediaChunk(incoming())
+            && incoming().authorId == request.auth.uid
+            && incoming().createdAt == request.time;
+          allow update: if false;
+          allow delete: if isRoomMember(roomId)
+            && isValidId(roomId)
+            && isValidId(msgId)
+            && isValidId(chunkId)
+            && (existing().authorId == request.auth.uid || isRoomMod(roomId));
+        }
+      }
+
+      // ---- Private 1-to-1 Direct Messages (Strictly Participant-Only) ----
+      match /direct_messages/{threadId}/items/{msgId} {
+        allow list: if isRoomMember(roomId) && (request.auth.uid in resource.data.participants);
+        allow get: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && isValidId(threadId)
+          && isValidId(msgId)
+          && (request.auth.uid in existing().participants);
+        allow create: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && isValidId(threadId)
+          && isValidId(msgId)
+          && roomDoc(roomId).data.status == 'active'
+          && isValidDirectMessage(incoming())
+          && incoming().authorId == request.auth.uid
+          && (request.auth.uid in incoming().participants)
+          && (incoming().recipientId in incoming().participants)
+          && incoming().recipientId != request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && isValidId(threadId)
+          && isValidId(msgId)
+          && roomDoc(roomId).data.status == 'active'
+          && isValidDirectMessage(incoming())
+          && (request.auth.uid in existing().participants)
+          && incoming().authorId == existing().authorId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['reactions']);
+        allow delete: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && isValidId(threadId)
+          && isValidId(msgId)
+          && existing().authorId == request.auth.uid;
+
+        // Private video clip chunks (strictly scoped to the two DM participants)
+        match /media_chunks/{chunkId} {
+          allow list: if isRoomMember(roomId)
+            && (request.auth.uid in get(/databases/$(database)/documents/study_rooms/$(roomId)/direct_messages/$(threadId)/items/$(msgId)).data.participants || request.auth.uid == resource.data.authorId);
+          allow get: if isRoomMember(roomId)
+            && isValidId(roomId)
+            && isValidId(threadId)
+            && isValidId(msgId)
+            && isValidId(chunkId)
+            && (request.auth.uid in get(/databases/$(database)/documents/study_rooms/$(roomId)/direct_messages/$(threadId)/items/$(msgId)).data.participants || request.auth.uid == existing().authorId);
+          allow create: if isRoomMember(roomId)
+            && isValidId(roomId)
+            && isValidId(threadId)
+            && isValidId(msgId)
+            && isValidId(chunkId)
+            && roomDoc(roomId).data.status == 'active'
+            && isValidMediaChunk(incoming())
+            && incoming().authorId == request.auth.uid
+            && incoming().createdAt == request.time;
+          allow update: if false;
+          allow delete: if isRoomMember(roomId)
+            && isValidId(roomId)
+            && isValidId(threadId)
+            && isValidId(msgId)
+            && isValidId(chunkId)
+            && existing().authorId == request.auth.uid;
+        }
+      }
+
+      // ---- 24-Hour Study Statuses (WhatsApp-style Stories) ----
+      match /statuses/{statusId} {
+        allow list: if isRoomMember(roomId);
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(statusId) && isRoomMember(roomId);
+        allow create: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && isValidId(statusId)
+          && roomDoc(roomId).data.status == 'active'
+          && isNotMuted(roomId)
+          && isValidRoomStatus(incoming())
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && isValidId(statusId)
+          && roomDoc(roomId).data.status == 'active'
+          && isValidRoomStatus(incoming())
+          && incoming().authorId == existing().authorId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['reactions']);
+        allow delete: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && isValidId(statusId)
+          && (existing().authorId == request.auth.uid || isRoomMod(roomId));
+
+        // Uploaded short video chunks for a study status
+        match /media_chunks/{chunkId} {
+          allow list: if isRoomMember(roomId);
+          allow get: if isSignedIn() && isValidId(roomId) && isValidId(statusId) && isValidId(chunkId) && isRoomMember(roomId);
+          allow create: if isRoomMember(roomId)
+            && isValidId(roomId)
+            && isValidId(statusId)
+            && isValidId(chunkId)
+            && roomDoc(roomId).data.status == 'active'
+            && isNotMuted(roomId)
+            && isValidMediaChunk(incoming())
+            && incoming().authorId == request.auth.uid
+            && incoming().createdAt == request.time;
+          allow update: if false;
+          allow delete: if isRoomMember(roomId)
+            && isValidId(roomId)
+            && isValidId(statusId)
+            && isValidId(chunkId)
+            && (existing().authorId == request.auth.uid || isRoomMod(roomId));
+        }
+
+        // Per-viewer read receipts (visible only to the status author; viewers may read their own receipt)
+        match /views/{viewerUid} {
+          allow list: if isRoomMember(roomId)
+            && get(/databases/$(database)/documents/study_rooms/$(roomId)/statuses/$(statusId)).data.authorId == request.auth.uid;
+          allow get: if isRoomMember(roomId)
+            && isValidId(roomId)
+            && isValidId(statusId)
+            && isValidId(viewerUid)
+            && (
+              viewerUid == request.auth.uid
+              || get(/databases/$(database)/documents/study_rooms/$(roomId)/statuses/$(statusId)).data.authorId == request.auth.uid
+            );
+          allow create, update: if isRoomMember(roomId)
+            && isValidId(roomId)
+            && isValidId(statusId)
+            && isValidId(viewerUid)
+            && viewerUid == request.auth.uid
+            && roomDoc(roomId).data.status == 'active'
+            && isValidStatusView(incoming())
+            && incoming().viewerId == request.auth.uid
+            && incoming().viewedAt == request.time;
+          allow delete: if isRoomMember(roomId)
+            && isValidId(roomId)
+            && isValidId(statusId)
+            && isValidId(viewerUid)
+            && (
+              viewerUid == request.auth.uid
+              || get(/databases/$(database)/documents/study_rooms/$(roomId)/statuses/$(statusId)).data.authorId == request.auth.uid
+              || isRoomMod(roomId)
+            );
+        }
+      }
+
+      // ---- Synced Whiteboard Strokes & Shapes ----
+      match /strokes/{strokeId} {
+        allow list: if isRoomMember(roomId);
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(strokeId) && isRoomMember(roomId);
+        allow create: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && isValidId(strokeId)
+          && roomDoc(roomId).data.status == 'active'
+          && isNotMuted(roomId)
+          && (roomDoc(roomId).data.whiteboardLocked == false || isRoomMod(roomId))
+          && isValidWhiteboardStroke(incoming())
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && isValidId(strokeId)
+          && (existing().authorId == request.auth.uid || isRoomMod(roomId));
+      }
+
+      // ---- Whiteboard Background Question Image ----
+      match /board_assets/{assetId} {
+        allow list: if false;
+        allow get: if isRoomMember(roomId) && isValidId(roomId) && assetId == 'background';
+        allow create, update: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && assetId == 'background'
+          && roomDoc(roomId).data.status == 'active'
+          && isNotMuted(roomId)
+          && (roomDoc(roomId).data.whiteboardLocked == false || isRoomMod(roomId))
+          && isValidBoardBackground(incoming())
+          && incoming().uploadedBy == request.auth.uid
+          && incoming().updatedAt == request.time;
+        allow delete: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && assetId == 'background'
+          && (existing().uploadedBy == request.auth.uid || isRoomMod(roomId));
+      }
+
+      // ---- Live Multiplayer Quiz Battles ----
+      match /quizzes/{quizId} {
+        allow list: if isRoomMember(roomId);
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(quizId) && isRoomMember(roomId);
+        allow create: if isRoomMod(roomId)
+          && isValidId(roomId)
+          && isValidId(quizId)
+          && roomDoc(roomId).data.status == 'active'
+          && isValidRoomQuiz(incoming())
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if isRoomMod(roomId)
+          && isValidId(roomId)
+          && isValidId(quizId)
+          && isValidRoomQuiz(incoming())
+          && incoming().authorId == existing().authorId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+        allow delete: if isRoomMod(roomId) && isValidId(roomId) && isValidId(quizId);
+
+        match /submissions/{subUid} {
+          allow list: if isRoomMember(roomId);
+          allow get: if isSignedIn() && isValidId(roomId) && isValidId(quizId) && isValidId(subUid) && isRoomMember(roomId);
+          allow create: if isRoomMember(roomId)
+            && isValidId(roomId)
+            && isValidId(quizId)
+            && isValidId(subUid)
+            && subUid == request.auth.uid
+            && isNotMuted(roomId)
+            && get(/databases/$(database)/documents/study_rooms/$(roomId)/quizzes/$(quizId)).data.status == 'active'
+            && isValidQuizSubmission(incoming())
+            && incoming().uid == request.auth.uid
+            && incoming().submittedAt == request.time;
+          allow update, delete: if false;
+        }
+      }
+
+      // ---- WebRTC Live Voice Peers ----
+      match /voice_peers/{peerUid} {
+        allow list: if isRoomMember(roomId);
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(peerUid) && isRoomMember(roomId);
+        allow create, update: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && isValidId(peerUid)
+          && peerUid == request.auth.uid
+          && isValidVoicePeer(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().updatedAt == request.time;
+        allow delete: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && isValidId(peerUid)
+          && (peerUid == request.auth.uid || isRoomMod(roomId));
+      }
+
+      // ---- WebRTC Ephemeral Signaling (Recipient-Only Listing) ----
+      match /voice_signals/{signalId} {
+        allow list: if isRoomMember(roomId) && resource.data.toUid == request.auth.uid;
+        allow get: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && isValidId(signalId)
+          && (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid);
+        allow create: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && isValidId(signalId)
+          && isValidVoiceSignal(incoming())
+          && incoming().fromUid == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isRoomMember(roomId)
+          && isValidId(roomId)
+          && isValidId(signalId)
+          && (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid);
+      }
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "id": "/?app=sciverse",
+  "name": "SciVerse — Math, Science, Bio & 3D Space Studio",
+  "short_name": "SciVerse",
+  "description": "All-in-one Mathematics, Physics, Chemistry, 3D Human Anatomy, Animals Encyclopedia & 3D Solar System Studio.",
+  "start_url": "/?app=sciverse",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "prefer_related_applications": false,
+  "background_color": "#080C14",
+  "theme_color": "#080C14",
+  "categories": ["education", "utilities", "productivity"],
+  "icons": [
+    {
+      "src": "/sciverse-192x192.png?v=3",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/sciverse-512x512.png?v=3",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/sciverse-maskable-512x512.png?v=3",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/sciverse-icon.svg?v=3",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Scientific Calculator",
+      "short_name": "Calculator",
+      "description": "FX Scientific Calculator with step evaluation",
+      "url": "/?tab=scientific",
+      "icons": [{ "src": "/sciverse-192x192.png?v=3", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "3D Solar System",
+      "short_name": "Solar System",
+      "description": "Explore every planet in 3D space",
+      "url": "/?tab=solar_system",
+      "icons": [{ "src": "/sciverse-192x192.png?v=3", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Biology & 3D Anatomy",
+      "short_name": "Biology Lab",
+      "description": "Interactive 3D Human Body & Specimens",
+      "url": "/?tab=biology_lab",
+      "icons": [{ "src": "/sciverse-192x192.png?v=3", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Animals Encyclopedia",
+      "short_name": "Animals Room",
+      "description": "Search any animal and subspecies worldwide",
+      "url": "/?tab=animals_room",
+      "icons": [{ "src": "/sciverse-192x192.png?v=3", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
