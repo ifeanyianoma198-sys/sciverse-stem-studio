@@ -10,6 +10,8 @@ import {
   setDoc,
   serverTimestamp,
   updateDoc,
+  where,
+  writeBatch,
 } from 'firebase/firestore';
 import { CheckSquare, ClipboardList, Link2, Monitor, NotebookPen, Plus, Trash2, Video } from 'lucide-react';
 import { db } from '../lib/firebase';
@@ -71,6 +73,9 @@ export const StudyRoomWorkspace: React.FC<StudyRoomWorkspaceProps> = ({
   const [questions, setQuestions] = useState<any[]>([]);
   const [pdfUrls, setPdfUrls] = useState<Record<string, string>>({});
   const [questionText, setQuestionText] = useState('');
+  const [questionAnswer, setQuestionAnswer] = useState('');
+  const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({});
+  const [submissions, setSubmissions] = useState<Record<string, any[]>>({});
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [questionError, setQuestionError] = useState('');
   const [resourceTitle, setResourceTitle] = useState('');
@@ -141,6 +146,25 @@ export const StudyRoomWorkspace: React.FC<StudyRoomWorkspaceProps> = ({
       for (const url of createdUrls) URL.revokeObjectURL(url);
     };
   }, [questions, roomId]);
+
+  useEffect(() => {
+    const questionIds = questions.map((question) => question.id).filter(Boolean);
+    const unsubscribers = questionIds.map((questionId) => {
+      const submissionsQuery = canModerate
+        ? query(collection(db, 'study_rooms', roomId, 'workspaceQuestions', questionId, 'submissions'))
+        : query(
+            collection(db, 'study_rooms', roomId, 'workspaceQuestions', questionId, 'submissions'),
+            where('uid', '==', userId)
+          );
+      return onSnapshot(submissionsQuery, (snapshot) => {
+        setSubmissions((current) => ({
+          ...current,
+          [questionId]: snapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+        }));
+      });
+    });
+    return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
+  }, [canModerate, roomId, questions.map((question) => question.id).join('|'), userId]);
 
   const saveNote = async (text: string) => {
     setNote(text);
@@ -217,11 +241,15 @@ export const StudyRoomWorkspace: React.FC<StudyRoomWorkspaceProps> = ({
       kind: 'text',
       title: questionText.trim().slice(0, 80),
       text: questionText.trim().slice(0, 10000),
+      answer: questionAnswer.trim().slice(0, 2000),
+      revealed: false,
+      presented: false,
       createdBy: userId,
       createdAtMs: Date.now(),
       createdAt: serverTimestamp(),
     });
     setQuestionText('');
+    setQuestionAnswer('');
   };
 
   const uploadQuestionPdf = async (file?: File) => {
@@ -252,15 +280,45 @@ export const StudyRoomWorkspace: React.FC<StudyRoomWorkspaceProps> = ({
         title: file.name.slice(0, 160),
         fileName: file.name.slice(0, 160),
         chunkCount: chunks.length,
+        answer: questionAnswer.trim().slice(0, 2000),
+        revealed: false,
+        presented: false,
         createdBy: userId,
         createdAtMs: Date.now(),
         createdAt: serverTimestamp(),
       });
+      setQuestionAnswer('');
     } catch (error: any) {
       setQuestionError(error?.message || 'Could not upload this PDF.');
     } finally {
       setUploadingPdf(false);
     }
+  };
+
+  const presentQuestion = async (questionId: string) => {
+    const batch = writeBatch(db);
+    questions.forEach((question) => {
+      batch.update(doc(db, 'study_rooms', roomId, 'workspaceQuestions', question.id), {
+        presented: question.id === questionId,
+      });
+    });
+    await batch.commit();
+  };
+
+  const revealQuestion = async (question: any) => {
+    await updateDoc(doc(db, 'study_rooms', roomId, 'workspaceQuestions', question.id), {
+      revealed: !Boolean(question.revealed),
+    });
+  };
+
+  const submitAnswer = async (questionId: string) => {
+    const answer = (answerDrafts[questionId] || '').trim();
+    if (!answer) return;
+    await setDoc(doc(db, 'study_rooms', roomId, 'workspaceQuestions', questionId, 'submissions', userId), {
+      uid: userId,
+      answer: answer.slice(0, 5000),
+      createdAt: serverTimestamp(),
+    });
   };
 
   const locked = roomClosed;
@@ -331,6 +389,13 @@ export const StudyRoomWorkspace: React.FC<StudyRoomWorkspaceProps> = ({
                 placeholder="Paste or type a question for everyone..."
                 className="w-full min-h-28 resize-y rounded-lg border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#141418] px-3 py-2 text-sm outline-none focus:border-[#22C55E]"
               />
+              <input
+                value={questionAnswer}
+                onChange={(event) => setQuestionAnswer(event.target.value)}
+                disabled={locked}
+                placeholder="Optional answer or solution (revealed by host)"
+                className="w-full rounded-lg border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#141418] px-3 py-2 text-sm outline-none focus:border-[#22C55E]"
+              />
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" onClick={() => void publishQuestionText()} disabled={locked || !questionText.trim()} className="rounded-lg bg-[#22C55E] text-white px-3 py-2 text-xs font-bold disabled:opacity-50">Publish text</button>
                 <label className="cursor-pointer rounded-lg border border-slate-200 dark:border-[#27272A] px-3 py-2 text-xs font-bold">
@@ -343,11 +408,92 @@ export const StudyRoomWorkspace: React.FC<StudyRoomWorkspaceProps> = ({
           )}
           <div className="space-y-2">
             {questions.map((question) => (
-              <article key={question.id} className="rounded-xl border border-slate-200 dark:border-[#27272A] p-3">
+              <article
+                key={question.id}
+                className={`rounded-xl border p-3 space-y-3 ${
+                  question.presented
+                    ? 'border-[#22C55E] bg-[#22C55E]/5'
+                    : 'border-slate-200 dark:border-[#27272A]'
+                }`}
+              >
+                {question.presented && (
+                  <span className="inline-flex rounded-full bg-[#22C55E] px-2 py-0.5 text-[10px] font-bold text-white">
+                    Presenting
+                  </span>
+                )}
                 {question.kind === 'pdf' ? (
-                      <a href={pdfUrls[question.id]} target="_blank" rel="noreferrer" className="text-sm font-bold text-[#16A34A] hover:underline">{question.fileName || question.title}</a>
+                  <a
+                    href={pdfUrls[question.id]}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block text-sm font-bold text-[#16A34A] hover:underline"
+                  >
+                    {question.fileName || question.title}
+                  </a>
                 ) : (
                   <p className="whitespace-pre-wrap text-sm text-slate-800 dark:text-zinc-100">{question.text}</p>
+                )}
+
+                {canModerate && (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void presentQuestion(question.id)}
+                      disabled={locked}
+                      className="rounded-lg border border-slate-200 dark:border-[#27272A] px-2.5 py-1.5 text-[11px] font-bold disabled:opacity-50"
+                    >
+                      {question.presented ? 'Presenting' : 'Present'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void revealQuestion(question)}
+                      disabled={locked || !question.answer}
+                      className="rounded-lg border border-slate-200 dark:border-[#27272A] px-2.5 py-1.5 text-[11px] font-bold disabled:opacity-50"
+                    >
+                      {question.revealed ? 'Hide answer' : 'Reveal answer'}
+                    </button>
+                    <span className="self-center text-[11px] text-slate-500 dark:text-zinc-500">
+                      {submissions[question.id]?.length || 0} answers
+                    </span>
+                  </div>
+                )}
+
+                {question.revealed && question.answer && (
+                  <div className="rounded-lg border border-[#22C55E]/30 bg-[#22C55E]/10 px-3 py-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-[#16A34A]">Answer revealed</p>
+                    <p className="whitespace-pre-wrap text-sm text-slate-800 dark:text-zinc-100">{question.answer}</p>
+                  </div>
+                )}
+
+                {question.presented && !canModerate && !locked && (
+                  <div className="grid gap-2">
+                    <textarea
+                      value={answerDrafts[question.id] || ''}
+                      onChange={(event) =>
+                        setAnswerDrafts((current) => ({ ...current, [question.id]: event.target.value }))
+                      }
+                      placeholder="Type your answer..."
+                      className="min-h-20 rounded-lg border border-slate-200 dark:border-[#27272A] bg-slate-50 dark:bg-[#141418] px-3 py-2 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void submitAnswer(question.id)}
+                      disabled={!(answerDrafts[question.id] || '').trim()}
+                      className="justify-self-start rounded-lg bg-[#22C55E] px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
+                    >
+                      Submit answer
+                    </button>
+                  </div>
+                )}
+
+                {canModerate && (submissions[question.id]?.length || 0) > 0 && (
+                  <div className="space-y-1 border-t border-slate-200 pt-2 dark:border-[#27272A]">
+                    {submissions[question.id].map((submission) => (
+                      <p key={submission.id} className="text-xs text-slate-600 dark:text-zinc-300">
+                        <span className="font-mono">{submission.uid.slice(0, 8)}</span>: {submission.answer}
+                      </p>
+                    ))}
+                  </div>
                 )}
               </article>
             ))}
