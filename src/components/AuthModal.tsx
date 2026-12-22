@@ -57,14 +57,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onAuthenticated }) => {
         role="dialog"
         aria-modal="true"
         aria-label="SciVerse Google Sign-In"
-        className="relative max-w-[720px] w-full max-h-[94vh] overflow-y-auto rounded-[2.75rem] border border-cyan-500/30 bg-[#08090e] text-white shadow-[0_0_80px_rgba(0,0,0,.75)]"
+        className="relative max-w-[690px] w-full max-h-[92vh] overflow-y-auto rounded-[2.75rem] border border-cyan-500/25 bg-[#08090e] text-white shadow-[0_0_80px_rgba(0,0,0,.75)]"
       >
         <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-emerald-500/20 blur-[70px]" />
         <div className="pointer-events-none absolute -bottom-20 -right-20 h-64 w-64 rounded-full bg-cyan-400/15 blur-[70px]" />
         <div className="pointer-events-none absolute inset-0 rounded-[2.75rem] border border-white/10" />
 
         <div
-          className="absolute right-5 top-5 z-10 sm:right-8 sm:top-8"
+          className="relative flex items-center justify-between px-6 pt-5 sm:px-10 sm:pt-8"
         >
           <button
             type="button"
@@ -72,25 +72,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onAuthenticated }) => {
             aria-label="Close sign-in modal"
             className="ml-auto p-2 rounded-full text-zinc-100 hover:text-white hover:bg-white/10 cursor-pointer transition-colors"
           >
-            <X className="w-9 h-9" strokeWidth={2.5} />
+            <X className="w-8 h-8" strokeWidth={2.5} />
           </button>
         </div>
 
-        <div className="relative px-7 pb-10 pt-24 sm:px-14 sm:pb-14 sm:pt-28 text-center">
+        <div className="relative px-7 pb-8 pt-10 sm:px-14 sm:pb-12 sm:pt-12 text-center">
           <div className="flex flex-col items-center">
-            <SciVerseLogoMark className="w-40 h-40 sm:w-48 sm:h-48" />
-            <div className="mt-1 text-5xl sm:text-6xl font-black tracking-tight">
+            <SciVerseLogoMark className="w-36 h-36 sm:w-44 sm:h-44" />
+            <div className="mt-2 text-5xl sm:text-6xl font-black tracking-tight">
               <span>Sci</span><span className="text-[#20cf67]">Verse</span>
             </div>
-            <p className="mt-3 text-sm sm:text-lg font-medium tracking-[0.32em] text-zinc-400">
+            <p className="mt-2 text-sm sm:text-base font-medium tracking-[0.28em] text-zinc-400">
               Learn · Solve · Excel
             </p>
           </div>
 
-          <h1 className="mt-16 text-4xl sm:text-5xl font-black leading-tight">
+          <h1 className="mt-14 text-3xl sm:text-5xl font-black leading-tight">
             Continue to SciVerse
           </h1>
-          <p className="mx-auto mt-6 max-w-md text-xl sm:text-2xl leading-relaxed text-zinc-500">
+          <p className="mx-auto mt-5 max-w-md text-lg sm:text-xl leading-relaxed text-zinc-500">
             Access your account to unlock personalized learning.
           </p>
 
