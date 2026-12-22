@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useTheme } from '../contexts/ThemeContext';
 import { AuthView } from './AuthView';
 import { SciVerseLogoMark } from './SciVerseLogoMark';
 
@@ -16,6 +17,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onAuthenticated }) => {
     clearPendingRedirectTab,
     user,
   } = useAuth();
+  const { isDark } = useTheme();
 
   useEffect(() => {
     if (authModalOpen && user) {
@@ -57,43 +59,42 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onAuthenticated }) => {
         role="dialog"
         aria-modal="true"
         aria-label="SciVerse Google Sign-In"
-        className="relative max-w-[690px] w-full max-h-[92vh] overflow-y-auto rounded-[2.75rem] border border-cyan-500/25 bg-[#08090e] text-white shadow-[0_0_80px_rgba(0,0,0,.75)]"
+        className={`max-w-md w-full rounded-3xl border shadow-2xl overflow-hidden ${
+          isDark
+            ? 'bg-[#0E0E12] border-[#27272A] text-white'
+            : 'bg-white border-slate-200 text-slate-900'
+        }`}
       >
-        <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-emerald-500/20 blur-[70px]" />
-        <div className="pointer-events-none absolute -bottom-20 -right-20 h-64 w-64 rounded-full bg-cyan-400/15 blur-[70px]" />
-        <div className="pointer-events-none absolute inset-0 rounded-[2.75rem] border border-white/10" />
-
         <div
-          className="relative flex items-center justify-between px-6 pt-5 sm:px-10 sm:pt-8"
+          className={`flex items-center justify-between px-5 py-4 border-b ${
+            isDark ? 'bg-[#121216] border-[#27272A]' : 'bg-slate-50 border-slate-200'
+          }`}
         >
+          <div className="flex items-center gap-2.5">
+            <SciVerseLogoMark className="w-8 h-8 shrink-0" />
+            <div>
+              <h2 className="text-sm font-extrabold">SciVerse Account</h2>
+              <p className={`text-[11px] ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+                Google Sign-In · Cloud Sync
+              </p>
+            </div>
+          </div>
+
           <button
             type="button"
             onClick={closeAuthModal}
             aria-label="Close sign-in modal"
-            className="ml-auto p-2 rounded-full text-zinc-100 hover:text-white hover:bg-white/10 cursor-pointer transition-colors"
+            className={`p-1.5 rounded-xl cursor-pointer transition-colors ${
+              isDark
+                ? 'bg-[#1C1C22] hover:bg-[#27272A] text-zinc-400 hover:text-white'
+                : 'bg-slate-200/70 hover:bg-slate-200 text-slate-600'
+            }`}
           >
-            <X className="w-8 h-8" strokeWidth={2.5} />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="relative px-7 pb-8 pt-10 sm:px-14 sm:pb-12 sm:pt-12 text-center">
-          <div className="flex flex-col items-center">
-            <SciVerseLogoMark className="w-36 h-36 sm:w-44 sm:h-44" />
-            <div className="mt-2 text-5xl sm:text-6xl font-black tracking-tight">
-              <span>Sci</span><span className="text-[#20cf67]">Verse</span>
-            </div>
-            <p className="mt-2 text-sm sm:text-base font-medium tracking-[0.28em] text-zinc-400">
-              Learn · Solve · Excel
-            </p>
-          </div>
-
-          <h1 className="mt-14 text-3xl sm:text-5xl font-black leading-tight">
-            Continue to SciVerse
-          </h1>
-          <p className="mx-auto mt-5 max-w-md text-lg sm:text-xl leading-relaxed text-zinc-500">
-            Access your account to unlock personalized learning.
-          </p>
-
+        <div className="p-5 sm:p-6">
           <AuthView
             compact
             onSuccess={() => {

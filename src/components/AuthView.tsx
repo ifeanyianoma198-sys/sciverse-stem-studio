@@ -6,7 +6,6 @@ import {
   Sparkles,
   Cloud,
   Users,
-  ChevronRight,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -16,8 +15,8 @@ interface AuthViewProps {
   compact?: boolean;
 }
 
-const GoogleIcon = ({ large = false }: { large?: boolean }) => (
-  <svg className={`${large ? 'w-12 h-12' : 'w-5 h-5'} shrink-0`} viewBox="0 0 24 24" aria-hidden="true">
+const GoogleIcon = () => (
+  <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
     <path
       fill="#4285F4"
       d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
@@ -61,54 +60,8 @@ export const AuthView: React.FC<AuthViewProps> = ({
     onSuccess?.();
   };
 
-  if (compact) {
-    return (
-      <div className="mt-12 space-y-7">
-        {errorMsg && (
-          <div
-            role="alert"
-            className="p-3.5 rounded-2xl border border-red-500/30 bg-red-500/10 text-xs text-left flex items-start gap-2.5 leading-relaxed text-red-200"
-          >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
-        <button
-          type="button"
-          onClick={handleGoogleSignIn}
-          disabled={googleSubmitting}
-          className="w-full h-20 sm:h-24 rounded-2xl border-t border-b border-zinc-700/70 bg-[#11131a]/80 px-5 sm:px-7 flex items-center text-left cursor-pointer transition-all disabled:opacity-60 active:scale-[0.99] hover:bg-[#171923] [&_svg]:w-12 [&_svg]:h-12"
-        >
-          {googleSubmitting ? (
-            <Loader2 className="w-12 h-12 animate-spin text-white" />
-          ) : (
-            <GoogleIcon large />
-          )}
-          <span className="mx-5 sm:mx-7 h-12 w-px bg-zinc-600" />
-          <span className="min-w-0 flex-1 text-lg sm:text-2xl font-bold text-white">
-            {googleSubmitting ? 'Connecting...' : 'Continue with Google'}
-          </span>
-          <ChevronRight className="w-8 h-8 text-zinc-400 shrink-0" strokeWidth={2.5} />
-        </button>
-
-        <div className="flex items-center justify-center gap-3 text-sm sm:text-base text-zinc-500">
-          <ShieldCheck className="w-7 h-7 text-[#20cf67]" strokeWidth={2.2} />
-          <span>Your information is secure with SciVerse</span>
-        </div>
-
-        <p className="pt-2 text-xs sm:text-sm leading-relaxed text-zinc-500">
-          By continuing, you agree to our{' '}
-          <a href="/terms" className="text-[#20cf67] hover:underline">Terms of Service</a>
-          {' '}and{' '}
-          <a href="/privacy" className="text-[#20cf67] hover:underline">Privacy Policy</a>.
-        </p>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-5">
+    <div className={compact ? 'space-y-4' : 'space-y-5'}>
       <div className="space-y-2">
         <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#22C55E]/15 text-[#22C55E] text-[11px] font-extrabold">
           <Sparkles className="w-3.5 h-3.5" />
@@ -122,7 +75,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
         </p>
       </div>
 
-      {
+      {!compact && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div
             className={`p-3 rounded-2xl border flex items-start gap-2.5 ${
@@ -151,7 +104,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
             </div>
           </div>
         </div>
-      }
+      )}
 
       {errorMsg && (
         <div
