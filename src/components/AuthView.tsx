@@ -78,7 +78,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
           type="button"
           onClick={handleGoogleSignIn}
           disabled={googleSubmitting}
-          className="w-full h-20 sm:h-24 rounded-2xl border-t border-b border-zinc-700/70 bg-[#11131a]/80 px-5 sm:px-7 flex items-center text-left cursor-pointer transition-all disabled:opacity-60 active:scale-[0.99] hover:bg-[#171923] [&_svg]:w-12 [&_svg]:h-12"
+          className="w-full h-20 sm:h-24 rounded-2xl border-t border-b border-zinc-700/70 bg-[#11131a]/80 px-5 sm:px-7 flex items-center text-left cursor-pointer transition-all disabled:opacity-60 active:scale-[0.99] hover:bg-[#171923]"
         >
           {googleSubmitting ? (
             <Loader2 className="w-12 h-12 animate-spin text-white" />
@@ -89,15 +89,15 @@ export const AuthView: React.FC<AuthViewProps> = ({
           <span className="min-w-0 flex-1 text-lg sm:text-2xl font-bold text-white">
             {googleSubmitting ? 'Connecting...' : 'Continue with Google'}
           </span>
-          <ChevronRight className="w-8 h-8 text-zinc-400 shrink-0" strokeWidth={2.5} />
+          <ChevronRight className="w-9 h-9 text-zinc-400 shrink-0" strokeWidth={2.2} />
         </button>
 
-        <div className="flex items-center justify-center gap-3 text-sm sm:text-base text-zinc-500">
+        <div className="flex items-center justify-center gap-3 text-sm sm:text-lg text-zinc-500">
           <ShieldCheck className="w-7 h-7 text-[#20cf67]" strokeWidth={2.2} />
           <span>Your information is secure with SciVerse</span>
         </div>
 
-        <p className="pt-2 text-xs sm:text-sm leading-relaxed text-zinc-500">
+        <p className="pt-3 text-sm sm:text-base leading-relaxed text-zinc-500">
           By continuing, you agree to our{' '}
           <a href="/terms" className="text-[#20cf67] hover:underline">Terms of Service</a>
           {' '}and{' '}
